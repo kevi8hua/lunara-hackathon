@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>mode lab</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style>
+<script type="importmap">{"imports":{"three":"../shared/vendor/three.module.min.js"}}</script></head><body><canvas id="c"></canvas>
+<script type="module">
+// Plays whole modes with the computer at the controls, as fast as the machine allows.
+import { Engine } from '../shared/core/engine.js'; import { Sky } from '../shared/core/sky.js'; import { Particles, Swarms } from '../shared/core/particles.js'; import { FX } from '../shared/core/fx.js'; import { Audio } from '../shared/core/audio.js';
+import { Battle, vec } from '../dustfront/battle.js'; import { autopilot } from '../dustfront/pilot.js'; import * as M from '../dustfront/modes.js'; import { MECHS } from '../dustfront/mechs.js';
+const q = new URLSearchParams(location.search), E = new Engine(document.getElementById('c'), { tier: q.get('q') || 'low', fov: 38 }); E.auto = false; const sky = new Sky(E), ps = new Particles(E), sw = new Swarms(E), fx = new FX(E, ps, sw), audio = new Audio();
+const B = new Battle({ engine: E, sky, ps, sw, fx, audio, settings: { shake: 0 } }), log = [], ev = [];
+const note = (...a) => log.push([game.mode ? +game.mode.time.toFixed(0) : 0, ...a].join(' '));
+let ans = null; const auto = { choose: s => s.items[0].id, market: s => { const i = s.items.find(x => x.ok); return i ? i.id : null; }, gate: () => true, spare: () => true, result: s => { game.end = s; return 'exit'; } };
+const ui = new Proxy({}, { get: (o, k) => k in auto ? (s, cb) => { note('ASK', k, s.title || ''); cb(auto[k](s)); } : k === 'objective' ? (a, b) => { ui0.obj = a + ' ' + b; } : (...a) => { if (['warn', 'toast', 'sector', 'card', 'duoCard', 'grade'].includes(k)) note(k, a[0] && (a[0].name || a[0].title || a[0].rank || a[0])); } }), ui0 = {};
+const game = window.game = { B, ui, profile: { set: {}, best: {}, diff: +(q.get('diff') ?? 1) }, pause() {}, exit() { game.done = true; }, saveProfile() {}, event(k, d) { ev.push(k + (d.rank ? ':' + d.rank : '')); }, loadout: () => ({ mech: game.mech || 'falcon', paint: 'factory', modules: game.modules || ['autoaim', 'repair'] }), onPlayer(P) { if (game.auto !== false) autopilot(P, { lv: game.lv ?? .7 }); game.P = P; } };
+Object.assign(window, { B, E, M, MECHS, vec, log, ev, ui0, audio,
+  go(name, o = {}) { game.done = false; game.end = null; log.length = ev.length = 0; game.mech = o.mech; game.modules = o.modules; game.lv = o.lv; const m = game.mode = new M[name](game, o); if (o.patch) o.patch(m); m.start(); },
+  /** Advance sim seconds; stops when the mode ends. */
+  run(sec, dt = 1 / 60) { const t0 = performance.now(); let n = 0; for (; n < sec / dt && !game.done; n++) { game.mode.update(dt); B.step(dt); } return { t: game.mode.time, done: game.done, ms: (performance.now() - t0) / Math.max(1, n), obj: ui0.obj, hp: B.player && Math.round(B.player.hp) + '/' + Math.round(B.player.max), foes: B.T[1].filter(u => !u.phantom).length }; }, draw() { E.render(); const i = E.renderer.info.render; return i.calls + ' calls ' + (i.triangles / 1000 | 0) + 'k'; } });
+E.resize(innerWidth, innerHeight); window.ready = true;
+</script></body></html>

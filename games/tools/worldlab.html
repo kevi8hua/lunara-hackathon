@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>world lab</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style>
+<script type="importmap">{"imports":{"three":"../shared/vendor/three.module.min.js"}}</script></head><body><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { Engine } from '../shared/core/engine.js'; import { Sky } from '../shared/core/sky.js'; import { G } from '../shared/core/materials.js'; import { Particles, Swarms } from '../shared/core/particles.js'; import { FX } from '../shared/core/fx.js'; import { World } from '../shared/core/world.js'; import { Props } from '../shared/core/props.js'; import { SECTORS } from '../dustfront/sectors.js';
+import * as Mo from '../shared/core/models.js'; import { Rig } from '../shared/core/rig.js'; import { MECHS } from '../dustfront/mechs.js'; import { FOES } from '../dustfront/foes.js';
+const E = new Engine(document.getElementById('c'), { tier: new URLSearchParams(location.search).get('q') || 'mid', fov: 38 }); E.auto = false; const sky = new Sky(E), ps = new Particles(E), sw = new Swarms(E), fx = new FX(E, ps, sw), props = new Props(E), W = new World(E, fx, ps); const V = (x, y, z) => new THREE.Vector3(x, y, z); const rigs = [];
+Object.assign(window, { E, W, ps, sw, fx, props, V, THREE, SECTORS, rigs,
+  sector(i) { const s = SECTORS[i]; E.setSun(V(...s.sun[2]), s.sun[0], s.sun[1]); E.hemi.color.set(s.hemi[0]); E.hemi.groundColor.set(s.hemi[1]); E.hemi.intensity = s.hemi[2] * 1.6; G.uFogCol.value.set(s.fog[0]); G.uFogSun.value.set(s.fog[1]); G.uFog.value.set(s.fog[2], s.fog[3], 0, .98); const g = s.grade; E.fx.exposure = E.fx.exposureBase = g.exp; E.fx.tint.set(g.tint); E.fx.contrast = g.contrast; E.fx.sat = E.fx.satBase = g.sat; ps.u.uAmb.value.setRGB(...s.amb); sky.set({ ...s.sky }); const t = performance.now(); W.load(s); return s.name + ' load ' + (performance.now() - t).toFixed(0) + 'ms solids ' + W.solids.length; },
+  add(o, x, z, yaw) { const m = (o.kind === 'tank' ? Mo.buildTank : o.kind === 'quad' ? Mo.buildQuad : o.kind === 'flyer' ? Mo.buildFlyer : Mo.buildMech)(o.r); const r = new Rig(E, m); r.pos.set(x, W.height(x, z) + (o.fly || 0), z); r.yaw = r.aim = yaw; rigs.push(r); return r; }, MECHS, FOES,
+  tac(x, z, h = 20, d = 15.5) { const y = W.height(x, z); E.camera.position.set(x, y + h, z + d); E.camera.lookAt(x, y + 1, z - 2); E.focusSun(V(x, 0, z)); }, chase(x, z, yaw = Math.PI, d = 13, h = 6) { const y = W.height(x, z); E.camera.position.set(x - Math.sin(yaw) * d, y + h, z - Math.cos(yaw) * d); E.camera.lookAt(x + Math.sin(yaw) * 14, y + 3, z + Math.cos(yaw) * 14); E.focusSun(V(x, 0, z)); },
+  step(t, dt = 1 / 60) { for (let i = 0; i < t / dt; i++) { E.tick(dt); for (const r of rigs) { r.update(dt, (a, b) => W.height(a, b)); } W.update(dt); ps.update(dt); sw.update(dt); fx.update(dt, E.camera.position); } props.update(); }, draw() { E.render(); const i = E.renderer.info.render; return 'calls ' + i.calls + ' tris ' + i.triangles; } });
+E.resize(innerWidth, innerHeight); window.ready = true;
+</script></body></html>

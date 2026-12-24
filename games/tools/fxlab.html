@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>fx lab</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style>
+<script type="importmap">{"imports":{"three":"../shared/vendor/three.module.min.js"}}</script></head><body><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { Engine } from '../shared/core/engine.js'; import { Sky } from '../shared/core/sky.js'; import { Particles, Swarms, SWARM, P } from '../shared/core/particles.js'; import { FX } from '../shared/core/fx.js'; import { patch, G } from '../shared/core/materials.js';
+const E = new Engine(document.getElementById('c'), { tier: new URLSearchParams(location.search).get('q') || 'mid' }); E.auto = false;
+G.uFogCol.value.set(0x0b0f16); G.uFogSun.value.set(0x1c2836); G.uFog.value.set(.004, .05, 0, 1); E.setSun(new THREE.Vector3(-.5, .7, .35), 0x9fb8dd, 2);
+const sky = new Sky(E); sky.set({ top: 0x05070d, mid: 0x0d1422, hor: 0x1b2636, sun: 0xaac4ee, stars: 1, clouds: .55, cloud: 0x0c1019, cloudLit: 0x2c3a50 });
+const gnd = new THREE.Mesh(new THREE.PlaneGeometry(300, 300).rotateX(-Math.PI / 2), patch(new THREE.MeshStandardMaterial({ color: 0x3a332b, roughness: .95 }), 'lab')); gnd.receiveShadow = true; E.scene.add(gnd);
+const ps = new Particles(E); ps.u.uHM.value.w = 0; const sw = new Swarms(E); const fx = new FX(E, ps, sw);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+window.L = { E, sky, ps, sw, fx, THREE, V, SWARM, P, G, cam(px, py, pz, x, y, z) { E.camera.position.set(px, py, pz); E.camera.lookAt(x, y, z); }, step(t, dt = 1 / 60) { for (let i = 0; i < t / dt; i++) { E.tick(dt); ps.update(dt); sw.update(dt); fx.update(dt, E.camera.position); this.each?.(dt); } E.focusSun(V(0, 0, 0)); }, draw() { E.render(); } };
+E.resize(innerWidth, innerHeight); L.cam(0, 26, 24, 0, 1, 0); Object.assign(window, L); window.ready = true;
+</script></body></html>

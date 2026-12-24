@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>mech lab</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style>
+<script type="importmap">{"imports":{"three":"../shared/vendor/three.module.min.js"}}</script></head><body><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { Engine } from '../shared/core/engine.js'; import { Sky } from '../shared/core/sky.js'; import { patch, G } from '../shared/core/materials.js';
+import * as Mo from '../shared/core/models.js'; import { MECHS } from '../dustfront/mechs.js'; import { FOES, ACES } from '../dustfront/foes.js';
+import { Rig, POSES, CLIPS, Ghosts } from '../shared/core/rig.js';
+const E = new Engine(document.getElementById('c'), { tier: 'high', fov: 32 }); E.auto = false;
+G.uFogCol.value.set(0x11151c); G.uFogSun.value.set(0x2a3340); G.uFog.value.set(.004, .05, 0, 1); E.setSun(new THREE.Vector3(-.55, .62, .55), 0xffe9cf, 2.6); E.hemi.intensity = .5;
+const sky = new Sky(E); sky.set({ top: 0x0a0e16, mid: 0x1a2230, hor: 0x39465a, sun: 0xffe2c0, stars: 1, clouds: .5, cloud: 0x141a24, cloudLit: 0x3a4a60, envI: .9 });
+const gnd = new THREE.Mesh(new THREE.PlaneGeometry(300, 300).rotateX(-Math.PI / 2), patch(new THREE.MeshStandardMaterial({ color: 0x3a332b, roughness: .95 }), 'lab')); gnd.receiveShadow = true; E.scene.add(gnd); E.setShadowSpan(16);
+window.rigs = [];
+Object.assign(window, { MECHS, FOES, ACES, E, THREE, Mo, Rig, POSES, CLIPS, ghosts: new Ghosts(E), V: (x, y, z) => new THREE.Vector3(x, y, z),
+  add(model, x, z, yaw = 0) { const r = new Rig(E, model); r.pos.set(x, 0, z); r.yaw = r.aim = yaw; rigs.push(r); return r; }, clearRigs() { for (const r of rigs) r.dispose(); rigs.length = 0; },
+  cam(px, py, pz, x, y, z) { E.camera.position.set(px, py, pz); E.camera.lookAt(x, y, z); E.focusSun(new THREE.Vector3(x, 0, z)); }, step(t, dt = 1 / 60) { for (let i = 0; i < t / dt; i++) { E.tick(dt); for (const r of rigs) r.update(dt, () => 0); ghosts.update(dt); } }, draw() { E.render(); },
+  checkKit() { const k = new Mo.Kit(); const out = []; const test = (n, f) => { const q = new Mo.Kit(); f(q); let bad = 0; for (let t = 0; t < q.I.length; t += 3) { const [a, b, c] = [q.I[t], q.I[t + 1], q.I[t + 2]].map(i => new THREE.Vector3(q.P[i * 3], q.P[i * 3 + 1], q.P[i * 3 + 2])); const nn = b.clone().sub(a).cross(c.clone().sub(a)); const cen = a.clone().add(b).add(c).multiplyScalar(1 / 3); const vn = new THREE.Vector3(q.N[q.I[t] * 3], q.N[q.I[t] * 3 + 1], q.N[q.I[t] * 3 + 2]); if (nn.lengthSq() > 1e-12 && (nn.dot(cen) < -1e-7 || nn.dot(vn) < -1e-7)) bad++; } out.push(n + ' tris ' + q.I.length / 3 + ' inward ' + bad); };
+    test('box', k => k.box(1, 1, 1)); test('taper', k => k.box(1, 1, 1, { t: [.5, .5] })); test('mirror box', k => k.mirror(s => s < 0 && k.box(1, 1, 1))); test('cyl', k => k.cyl(.5, 1)); test('sphere', k => k.sphere(1)); test('ext', k => k.ext([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]], .4)); return out.join('\n'); } });
+E.resize(innerWidth, innerHeight); window.ready = true;
+</script></body></html>
