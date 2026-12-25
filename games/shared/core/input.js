@@ -4,10 +4,11 @@ import { clamp, isTouch } from './util.js';
 export class Input {
   constructor(stage) {
     this.stage = stage; this.keys = new Set(); this.hits = new Set(); this.ups = new Set(); this.mouse = { x: 0, y: 0, dx: 0, dy: 0, b: 0, wheel: 0, seen: false }; this.touch = isTouch(); this.rot = false; this.W = innerWidth; this.H = innerHeight; this.onResize = null; this.onKey = null; this.enabled = true;
-    addEventListener('keydown', e => { if (e.target?.matches?.('input,textarea')) return; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return; this.touch = false; this.keys.add(e.code); this.hits.add(e.code); this.onKey && this.onKey(e.code, true); });
+    addEventListener('keydown', e => { if (e.target?.matches?.('textarea,input:not([type="range"])')) return; if (!this.grab()) this._roam(e); else if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return; this.touch = false; this.keys.add(e.code); this.hits.add(e.code); this.onKey && this.onKey(e.code, true); });
     addEventListener('keyup', e => { this.keys.delete(e.code); this.ups.add(e.code); this.onKey && this.onKey(e.code, false); }); const drop = () => { this.keys.clear(); this.mouse.b = 0; }; addEventListener('blur', drop); document.addEventListener('visibilitychange', () => { if (document.hidden) drop(); });
     stage.addEventListener('contextmenu', e => e.preventDefault());
-    stage.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; const [x, y] = this.map(e.clientX, e.clientY), m = this.mouse; m.dx += e.movementX || x - m.x; m.dy += e.movementY || y - m.y; m.x = x; m.y = y; m.seen = true; });
+    this._sliders(stage);
+    stage.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; const [x, y] = this.map(e.clientX, e.clientY), m = this.mouse; const mx = e.movementX || x - m.x, my = e.movementY || y - m.y; if (!document.pointerLockElement || (Math.abs(mx) < 400 && Math.abs(my) < 400)) { m.dx += mx; m.dy += my; } /* some browsers report one huge jump as the pointer locks */ m.x = x; m.y = y; m.seen = true; });
     stage.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { this.touch = true; return; } this.touch = false; const [x, y] = this.map(e.clientX, e.clientY); this.mouse.x = x; this.mouse.y = y; if (e.target.closest?.('button,.ui,input,a')) return; this.mouse.b |= 1 << e.button; this.hits.add('Mouse' + e.button); });
     addEventListener('pointerup', e => { if (e.pointerType === 'touch') return; this.mouse.b &= ~(1 << e.button); this.ups.add('Mouse' + e.button); });
     stage.addEventListener('wheel', e => { if (e.target.closest?.('.scroll')) return; this.mouse.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false }); stage.addEventListener('touchmove', e => { if (e.cancelable && !e.target.closest?.('.scroll')) e.preventDefault(); }, { passive: false });
@@ -16,6 +17,22 @@ export class Input {
   /** A narrow touch screen gets the whole stage turned 90 degrees, so play is always landscape. */
   fit() { const w = innerWidth, h = innerHeight, rot = h > w * 1.05 && (matchMedia('(pointer: coarse)').matches || Math.min(w, h) < 560); this.rot = rot; this.W = rot ? h : w; this.H = rot ? w : h; const s = this.stage.style; s.width = this.W + 'px'; s.height = this.H + 'px'; s.transformOrigin = '0 0'; s.transform = rot ? `translateX(${w}px) rotate(90deg)` : 'none'; this.stage.classList.toggle('rot', rot); this.stage.classList.toggle('compact', this.H < 520); this.onResize && this.onResize(this.W, this.H); }
   map(cx, cy) { return this.rot ? [cy, innerWidth - cx] : [cx, cy]; }
+  /** True while the keys belong to the game; menus keep Tab, Space and the arrows. */
+  grab() { return true; }
+  /** Arrow keys walk between the buttons of whatever page or sheet is open. */
+  _roam(e) {
+    const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code], root = d && ['modal', 'menu'].map(i => document.getElementById(i)).find(r => r && r.innerHTML), a = document.activeElement; if (!root || (a && a.matches('input[type="range"]') && d[0])) return;
+    const L = [...root.querySelectorAll('button:not(:disabled),input,a[href]')].filter(b => b.getClientRects().length); if (!L.length) return; e.preventDefault(); if (!L.includes(a)) return L[0].focus(); const c = b => { const r = b.getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; }, [x, y] = c(a); let best = null, bs = 1e9;
+    for (const b of L) { if (b === a) continue; const [u, v] = c(b), f = (u - x) * d[0] + (v - y) * d[1], s = Math.abs((u - x) * d[1]) + Math.abs((v - y) * d[0]); if (f > 4 && f + s * 2.2 < bs) { bs = f + s * 2.2; best = b; } } if (best) best.focus();
+  }
+  /** On a stage turned by CSS the browser still takes a drag along the screen for a scroll, so sliders are set by hand. */
+  _sliders(stage) {
+    stage.addEventListener('touchstart', e => {
+      const r = this.rot && e.target.closest ? e.target.closest('input[type="range"]') : null; if (!r) return; e.preventDefault(); const lo = +r.min || 0, hi = +r.max || 1, st = +r.step || .01;
+      const put = t => { const b = r.getBoundingClientRect(), k = Math.max(0, Math.min(1, (t.clientY - b.top - 8) / (b.height - 16))); r.value = String(lo + Math.round(k * (hi - lo) / st) * st); r.dispatchEvent(new Event('input', { bubbles: true })); }; put(e.changedTouches[0]);
+      const mv = q => { q.preventDefault(); put(q.changedTouches[0]); }, up = () => { r.removeEventListener('touchmove', mv); r.removeEventListener('touchend', up); r.removeEventListener('touchcancel', up); r.dispatchEvent(new Event('change', { bubbles: true })); }; r.addEventListener('touchmove', mv, { passive: false }); r.addEventListener('touchend', up); r.addEventListener('touchcancel', up);
+    }, { passive: false });
+  }
   down(...c) { return this.enabled && c.some(k => this.keys.has(k)); }
   hit(...c) { return this.enabled && c.some(k => this.hits.has(k)); }
   up(...c) { return c.some(k => this.ups.has(k)); }
