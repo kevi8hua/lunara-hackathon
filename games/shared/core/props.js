@@ -33,9 +33,11 @@ function dirs() { return [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s & 0xfffffff) / 0x10000000; }; }
 
 const _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _z = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3();
+/** Games register their own instanced kinds: id -> [capacity, palette, draw(kit), look?]. */
+export const define = o => Object.assign(DEF, o);
 export class Props {
   constructor(engine) { this.engine = engine; this.k = {}; }
-  _kind(id) { if (this.k[id]) return this.k[id]; const [cap, pl, fn] = DEF[id]; const kit = new Kit(); fn(kit); const g = kit.build(pl); const mat = armorMat(this.engine.renderer, { skinned: false, instanced: true }); mat.userData.u.glowK.value = 1.7; mat.userData.u.dustK.value = 0; mat.userData.u.wear.value = .3; const m = new THREE.InstancedMesh(g, mat, cap); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.frustumCulled = false; m.castShadow = true; m.count = 0; this.engine.scene.add(m); return this.k[id] = { m, cap, live: [] }; }
+  _kind(id) { if (this.k[id]) return this.k[id]; const [cap, pl, fn, lk = {}] = DEF[id]; const kit = new (lk.Kit || Kit)(); fn(kit); const g = kit.build(pl); const mat = armorMat(this.engine.renderer, { skinned: false, instanced: true }); const lu = mat.userData.u; lu.glowK.value = lk.glowK ?? 1.7; lu.dustK.value = lk.dustK ?? 0; lu.wear.value = lk.wear ?? .3; lu.pscale.value = lk.pscale ?? 1; const m = new THREE.InstancedMesh(g, mat, cap); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.frustumCulled = false; m.castShadow = true; m.count = 0; this.engine.scene.add(m); return this.k[id] = { m, cap, live: [] }; }
   /** Take a handle: set p (position), q (rotation), s (scale), c (colour multiplier). Call free() when done. */
   take(id) { const k = this._kind(id); if (k.live.length >= k.cap) k.live.shift().dead = true; const h = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1, c: [1, 1, 1], dead: false, free: () => { if (!h.dead) { h.dead = true; k.live.splice(k.live.indexOf(h), 1); } } }; k.live.push(h); return h; }
   static aim(q, dir, roll = 0) { _z.copy(dir).normalize(); _x.set(0, 1, 0).cross(_z); if (_x.lengthSq() < 1e-6) _x.set(1, 0, 0); _x.normalize(); _y.crossVectors(_z, _x); _m.makeBasis(_x, _y, _z); q.setFromRotationMatrix(_m); if (roll) { _q.setFromAxisAngle(_s.set(0, 0, 1), roll); q.multiply(_q); } return q; }

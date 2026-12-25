@@ -1,0 +1,52 @@
+// The seat: what the player sees. Aim, zoom, recoil, shutters, soft lock, and the camera cuts for arrivals and falls.
+import * as THREE from 'three';
+import { Mason, S } from './masonry.js';
+import { armorMat } from '../shared/core/kit.js';
+import { noise2 } from '../shared/core/world.js';
+import { clamp, damp, lerp, smooth, easeInOut, wrapAngle } from '../shared/core/util.js';
+
+const V = THREE.Vector3, T1 = new V(), T2 = new V(), D = new V(), UP = new V(0, 1, 0), SHIELD = new Set(['shield']), _e = new THREE.Euler(0, 0, 0, 'YXZ');
+const PLATE = [0x4a4c46, 0x37383a, 0x9a835a, 0x26282a, 0x7d7f7c, 0xffd9a0, 0xff8a3a, 0x0c0d0d, 0x9c5530, 0xffd9a0, 0, 0, 0];
+const deg = Math.PI / 180;
+
+export class Gunner {
+  constructor(W, set) {
+    this.W = W; this.set = set; this.yaw = 0; this.pitch = 0; this.z = 0; this.zoomOn = false; this.look = null; this.soft = null; this.far = 900; this.cine = null; this.fired = false; this.roll = 0; this.t = 0; this.ctl = W.ctl = { target: new V(0, 30, 0), fire: false, tap: false, release: false, heavy: false, shut: false, look: null };
+    const k = new Mason(); k.bone(0); k.slot(S.armor).box(2.9, .62, .12, { b: .03 }); k.slot(S.second).at(0, -.27, -.01, q => q.box(2.9, .09, .17, { b: .02 })); k.slot(S.warn); for (let i = -9; i < 10; i++) k.at(i * .15, -.27, .08, 0, 0, .6, q => q.brick(.035, .10, .01)); k.slot(S.metal); for (let i = -8; i < 9; i++) for (const y of [.02, .2]) k.at(i * .17, y, .062, Math.PI / 2, 0, 0, q => q.cyl(.012, .012, 6)); k.slot(S.frame); for (const x of [-.8, 0, .8]) k.at(x, .1, .07, q => q.box(.07, .40, .03, { b: .008 })); const g = k.build(PLATE), m = armorMat(W.E.renderer, { skinned: false }), u = m.userData.u; u.pscale.value = 2.2; u.fill.value = .5; u.dustK.value = 0; u.wear.value = .8; this.pu = u; this.plates = [0, 1].map(() => { const q = new THREE.Mesh(g, m); q.matrixAutoUpdate = false; q.frustumCulled = false; q.visible = false; q.receiveShadow = false; W.E.scene.add(q); return q; }); this.hotP = 0;
+  }
+  attach(post) { this.yaw = post.yaw ?? post.base; const T = this.W.titan; if (T) { const c = T.chest(T1), p = post.pos; this.yaw = clamp(Math.atan2(-(c.x - p.x), -(c.z - p.z)), -1.25, 1.25); this.pitch = clamp(Math.atan2(c.y - p.y - 3, Math.hypot(c.x - p.x, c.z - p.z)), -.2, .6); } else this.pitch = .02; this.z = 0; this.zoomOn = false; this.cine = null; post.by = this.yaw; post.bp = this.pitch; this.look = this.soft = null; }
+  get fov() { const d = this.W.me ? this.W.me.def : { fov: 46, zoom: 15 }; return lerp(d.fov, d.zoom, easeInOut(this.z)); }
+  /** How much a drag should turn the head at the present magnification. */
+  get gain() { return Math.tan(this.fov * deg / 2) / Math.tan(23 * deg); }
+  play(dur, fn, done) { this.cine = { t: 0, dur, fn, done }; }
+  skip() { if (this.cine) { const c = this.cine; this.cine = null; c.done && c.done(); } }
+
+  /** r: dx, dy in radians, fire, heavy, shut, zoom (toggle edge) or zoomHeld, assist */
+  update(dt, r) {
+    const W = this.W, cam = W.E.camera; this.t += dt; if (this.cine) { const c = this.cine; c.t += dt; c.fn(cam, Math.min(1, c.t / c.dur), c.t); this._quake(cam, dt, .6); cam.updateMatrixWorld(); W.ear.copy(cam.position); for (const q of this.plates) q.visible = false; W.me && (W.me.em.root.visible = true); this._idle(); if (c.t >= c.dur) { this.cine = null; c.done && c.done(); } return; }
+    const p = W.me; if (!p) return this._idle(); if (r.zoom) this.zoomOn = !this.zoomOn; const want = (r.zoomHeld || this.zoomOn) && p.alive; this.z = clamp(this.z + (want ? dt / .22 : -dt / .18), 0, 1); const gain = this.gain; let sl = 1; if (r.assist && this.soft && this.soft.ang < .03 + .02 * gain) sl = .55;
+    this.yaw = clamp(this.yaw + r.dx * gain * sl, -1.3, 1.3); this.pitch = clamp(this.pitch + r.dy * gain * sl, -.44, 1.15); if (r.assist && this.soft && r.fire && !r.dx && !r.dy) { const s = this.soft; T1.copy(s.p).sub(cam.position); const y = Math.atan2(-T1.x, -T1.z), h = Math.atan2(T1.y, Math.hypot(T1.x, T1.z)); if (s.ang < .06) { this.yaw += wrapAngle(y - this.yaw) * Math.min(1, dt * 1.6); this.pitch += (h - this.pitch) * Math.min(1, dt * 1.6); } }
+    const e = easeInOut(this.z); p.em.eye(this.yaw, this.pitch, cam.position); if (e > 0) { D.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); T2.copy(p.em.P).addScaledVector(UP, p.def === undefined ? 1 : p.em.D.small ? .25 : 1.9).addScaledVector(D, p.em.D.small ? .2 : 1.4); cam.position.lerp(T2, e); } const hide = e > .6 && !p.em.D.small; if (p.alive) p.em.root.visible = !hide; if (p.id === 'trench') cam.position.y -= p.shut * 1.25;
+    const calm = this.set.shake === false ? .2 : 1, kv = W.kickV * calm * (.35 + .65 * gain); _e.set(this.pitch + kv * .017, this.yaw + Math.sin(this.t * .7) * .0009 * gain, 0, 'YXZ'); cam.rotation.copy(_e); cam.rotation.z = W.kickS * kv * .005; D.set(0, 0, 1).applyQuaternion(cam.quaternion); cam.position.addScaledVector(D, W.kickV * .10 * calm); cam.fov = this.fov * (1 + W.kickV * .012); this._quake(cam, dt, gain); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); W.ear.copy(cam.position); this._plates(p, cam, dt); this._aim(p, cam);
+    const c = this.ctl, f = !!r.fire && p.alive; c.tap = f && !this.fired; c.release = !f && this.fired; c.fire = f; this.fired = f; c.heavy = !!r.heavy; c.shut = !!r.shut && p.alive; c.look = this.look && (this.look.part || this.look.esc) ? this.look : this.soft && !this.soft.shot && this.soft.ang < .05 * (.4 + gain * .6) ? this.soft : null;
+  }
+  _idle() { const c = this.ctl; c.fire = c.tap = c.release = c.heavy = c.shut = false; this.fired = false; c.look = null; }
+  _quake(cam, dt, gain) { const W = this.W, q = W.quakeV * (this.set.shake === false ? .18 : 1), a = q * .0052 * (.45 + .55 * Math.min(1, gain)); if (q < .004) return; const n = s => noise2(this.t * (6 + q * 3) + s * 17.3, s * 3.1, 7); cam.rotation.x += n(1) * a * 1.5; cam.rotation.y += n(2) * a; cam.rotation.z += n(3) * a * 1.1; cam.position.y += n(4) * q * .05; cam.position.x += n(5) * q * .035; void dt; }
+  _plates(p, cam, dt) { const s = p.id === 'trench' ? 0 : easeInOut(p.shut), on = s > .01; this.hotP = damp(this.hotP, 0, .9, dt); this.pu.heat.value = this.hotP; for (let i = 0; i < 2; i++) { const q = this.plates[i], sg = i ? -1 : 1; q.visible = on; if (!on) continue; const j = noise2(this.t * 9, i * 5 + 1, 3) * .004 * Math.min(1, this.W.quakeV); q.matrix.makeTranslation(0, sg * lerp(1.06, .334, s) + j, -.92); if (i) q.matrix.multiply(_rz); q.matrix.premultiply(cam.matrixWorld); q.matrixWorldNeedsUpdate = true; } }
+  /** What lies under the crosshair, and what is close enough to count. */
+  _aim(p, cam) {
+    const W = this.W, a = cam.position, d = cam.getWorldDirection(D).clone(), b = T2.copy(a).addScaledVector(d, 1300).clone(), T = W.titan; let h = W.trace(a, b, { pierce: SHIELD }); let sh = null; if (T && !T.dead && T.sh.on) { const t = T.sh.cross(a, b); if (t !== null) sh = a.clone().lerp(b, t); } if (!h && sh) h = { kind: 'shield', p: sh, t: 0 }; this.look = h ? { ...h, shield: !!sh } : null; if (h) this.far = a.distanceTo(h.p); else this.far = damp(this.far, 700, .2, .1);
+    let best = null; const lim = .16; const tryP = (q, pt) => { T1.copy(pt).sub(a); const l = T1.length(), an = Math.acos(clamp(T1.dot(d) / l, -1, 1)); if (an < lim && (!best || an < best.ang)) best = { ...q, ang: an, p: pt.clone(), dist: l }; }; if (T && !T.dead) for (const q of T.parts) if (q.alive && !q.def.shell && !(q.def.core && !T.exposed)) tryP({ part: q }, T.center(q, _c)); for (const e of W.escorts.list) if (e.alive && e.type !== 'man') tryP({ esc: e }, _c.set(e.p.x, e.p.y + e.d.y, e.p.z)); if (p.id === 'stitch') for (const s of W.shots.incoming) tryP({ shot: s }, s.p); this.soft = best;
+    const R = h ? this.far : best && best.ang < .04 ? best.dist : 700; this.ctl.target.copy(a).addScaledVector(d, R); if (h) this.ctl.target.copy(h.p);
+  }
+
+  /* ---------- camera cuts ---------- */
+  /** Boots, then spires: the first sight of the machine. */
+  arrive(T, done) { const s = Math.random() < .5 ? 1 : -1, H = T.D.height; this.play(7.2, (cam, k) => { const p = T.w.pos, e = smooth(k), g = this.W.field; cam.position.set(p.x + s * lerp(34, 46, e), 0, p.z + lerp(52, 92, e)); cam.position.y = g.height(cam.position.x, cam.position.z) + lerp(2.2, 7.5, e); cam.fov = lerp(52, 44, e); cam.updateProjectionMatrix(); cam.lookAt(T1.set(p.x, p.y + lerp(4, H * .56, smooth(k * 1.35)), p.z)); }, done); }
+  /** Pull out of the seat and watch it come down. */
+  fall(T, dur = 13.5) { const s = T.pos.x > 0 ? -1 : 1, W = this.W, p0 = T.pos.clone(), H = T.D.height; this.play(dur, (cam, k, t) => { const e = smooth(t / 9), a = lerp(.95, .42, e) * s, R = lerp(H * 1.75, H * 2.55, e); cam.position.set(p0.x + Math.sin(a) * R, 0, p0.z + Math.cos(a) * R + 10); cam.position.y = Math.max(W.field.height(cam.position.x, cam.position.z) + 4, p0.y + lerp(H * .16, H * .34, e)); cam.fov = 48; cam.updateProjectionMatrix(); const c = T.at([1, 0, 8, 0], T1); cam.lookAt(T2.set(lerp(p0.x, c.x, .5), Math.max(p0.y + 6, c.y * .9 + 3), lerp(p0.z, c.z, .5))); }); }
+  /** The ridge after the last gun has gone quiet. */
+  ruin(dur = 9) { const W = this.W, T = W.titan; this.play(dur, (cam, k) => { const e = smooth(k); cam.position.set(lerp(-40, 26, e), 0, lerp(425, 408, e)); cam.position.y = W.field.height(cam.position.x, cam.position.z) + lerp(8, 24, e); cam.fov = 46; cam.updateProjectionMatrix(); const c = T ? T.chest(T1) : T1.set(0, 40, 100); cam.lookAt(c.x * .6, c.y * .8, c.z); }); }
+  dispose() { for (const q of this.plates) this.W.E.scene.remove(q); }
+}
+const _c = new V(), _rz = new THREE.Matrix4().makeRotationZ(Math.PI);

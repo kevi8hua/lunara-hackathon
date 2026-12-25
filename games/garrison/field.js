@@ -6,7 +6,7 @@ import { armorMat } from '../shared/core/kit.js';
 import { Mason, S } from './masonry.js';
 import { clamp, lerp, smooth, rng, TAU } from '../shared/core/util.js';
 
-export const SIZE = 980, START = -330, LINE = 262; // the machine starts at z = START; at z = LINE its feet are on the ridge
+export const SIZE = 980, START = -205, LINE = 262; // the machine starts at z = START; at z = LINE its feet are on the ridge
 /** Gun sites from left to right as the gunner sees them (looking down -Z). */
 export const SITES = {
   hive: { x: -158, z: 352, y: 41, r: 19 }, hammer: { x: -66, z: 330, y: 29, r: 17 }, beacon: { x: -8, z: 366, y: 45, r: 20 },
@@ -24,7 +24,7 @@ export function heightAt(x, z) {
 /* Hours of the campaign. */
 export const HOURS = {
   dawn: { name: '黎明', sub: '灰雾', sun: [0xffe6d2, 1.75, [-.62, .42, -.50]], hemi: [0xb7aeba, 0x423733, 1.12], fog: [0x9f959c, 0xcdbcb6, .00205, .0105, 0, .985], sky: { top: 0x787078, mid: 0x978d95, hor: 0xaaa0a6, sun: 0xffe9d6, sunK: .55, sunGlow: 9, sunHalo: .55, sunDisc: .99985, sunDiscK: 0, clouds: .82, cloudSoft: .5, cloud: 0x7b737c, cloudLit: 0xc2b6b8, cloudSpeed: 3, cloudOp: .85, envI: .62, ground: 0x2a2421 }, ground: [0x4b413c, 0x352d2a, 0x2b2523], dust: 0x6f645f, rock: 0x4c433f, rockTop: 0x5d534d, wet: .9, glow: .75, exp: 1.02, lamp: 0, sat: .92, vig: .36 },
-  dusk: { name: '黄昏', sub: '雷暴', sun: [0xff8a4a, 2.7, [.34, .15, -.93]], hemi: [0x62607a, 0x33231f, .95], fog: [0x4a3b45, 0xc9653a, .0016, .0125, 0, .97], sky: { top: 0x1f1e28, mid: 0x41323d, hor: 0x8f4c3c, sun: 0xff9250, sunK: .95, sunGlow: 26, sunHalo: .55, sunDisc: .99955, sunDiscK: 5, clouds: .78, cloudSoft: .32, cloud: 0x2b2530, cloudLit: 0xd8805a, cloudSpeed: 9, cloudOp: .95, storm: .8, envI: .5, ground: 0x1c1412 }, ground: [0x4a362e, 0x33241f, 0x261c1a], dust: 0x6a4a3c, rock: 0x47362f, rockTop: 0x5c4438, wet: .55, glow: 1.15, exp: 1.0, lamp: .4, sat: 1, vig: .4 },
+  dusk: { name: '黄昏', sub: '雷暴', sun: [0xff965c, 2.4, [.34, .15, -.93]], hemi: [0x62607a, 0x33231f, .95], fog: [0x463c46, 0xa85e44, .0016, .0125, 0, .97], sky: { top: 0x1c1d27, mid: 0x39323e, hor: 0x74504c, sun: 0xff9a5c, sunK: .85, sunGlow: 40, sunHalo: .34, sunDisc: .99955, sunDiscK: 5, clouds: .78, cloudSoft: .32, cloud: 0x25222c, cloudLit: 0x9a6a5c, cloudSpeed: 9, cloudOp: .95, storm: .8, envI: .5, ground: 0x1c1412 }, ground: [0x4a362e, 0x33241f, 0x261c1a], dust: 0x6a4a3c, rock: 0x47362f, rockTop: 0x5c4438, wet: .55, glow: 1.15, exp: 1.04, lamp: .4, sat: .92, vig: .4 },
   night: { name: '午夜', sub: '无月', sun: [0x8fa6d8, .42, [-.45, .62, -.42]], hemi: [0x3b465e, 0x17171b, .62], fog: [0x141a24, 0x242c3c, .0019, .0135, 0, .98], sky: { top: 0x06080e, mid: 0x0d131d, hor: 0x1b2330, sun: 0x9fb4e0, sunK: .10, sunGlow: 30, sunHalo: .25, sunDisc: .9999, sunDiscK: 0, clouds: .62, cloudSoft: .4, cloud: 0x0b0f16, cloudLit: 0x2a3444, cloudSpeed: 4, cloudOp: .9, stars: .9, envI: .34, ground: 0x0a0a0c }, ground: [0x39383a, 0x272729, 0x1d1d20], dust: 0x4a4a50, rock: 0x36363a, rockTop: 0x434348, wet: .8, glow: 1.9, exp: 1.18, lamp: 1, sat: .95, vig: .42 },
 };
 

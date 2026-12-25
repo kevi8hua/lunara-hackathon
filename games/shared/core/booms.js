@@ -16,9 +16,9 @@ export class Booms {
   go(kind, p, r = 3, c = [2.6, 1.2, .3], o = {}) { (this[kind] || this.he).call(this, p, r, c, o); }
 
   /** High explosive: flash, rolling fireball, black smoke, steel fragments, dirt collar. */
-  he(p, r, c, { quiet, crater = .2 } = {}) {
+  he(p, r, c, { quiet, crater = .2, smoke = 1 } = {}) {
     const { ps, fx, E, world: w } = this, g = this.floor(p, r); ps.flare(p, r * 1.7, [4.4, 3.2, 1.6], .11); fx.ball(p, r * .34, .40 + r * .02, { style: 3, c0: [3.0, 1.55, .42], c1: [1.5, .32, .05], expand: r * .92, disp: .36 });
-    ps.smoke(p, this.n(5 + r * 2.2), { r: r * .4, up: 2 + r * .3, out: r * 1.6, life: 1.4 + r * .12, s0: r * .34, s1: r * 1.05, heat: 1.5, op: .62 }); ps.sparks(p, this.n(10 + r * 5), { speed: 11 + r * 4, life: .55 + r * .03, size: .07 + r * .015 });
+    ps.smoke(p, this.n((5 + r * 2.2) * smoke), { r: r * .4, up: 2 + r * .3, out: r * 1.6, life: 1.4 + r * .12, s0: r * .34, s1: r * 1.05, heat: 1.5, op: .62 }); ps.sparks(p, this.n(10 + r * 5), { speed: 11 + r * 4, life: .55 + r * .03, size: .07 + r * .015 });
     for (let i = this.n(5 + r); i--;) { const a = rand(TAU), v = rand(5, 12) + r; ps.put(p.x, p.y + .3, p.z, Math.cos(a) * v, rand(5, 13), Math.sin(a) * v, rand(.7, 1.3), .10 + r * .035, .08 + r * .03, .3, 22, [.10, .09, .08], [.05, .05, .05], P.shard, 0, .95, 1); }
     if (g) { const d = ps.dustCol || [.4, .35, .3]; fx.wall(p, r * .5, r * .6, r * .42, .6, { style: 1, c0: d, c1: sc(d, .6), expand: r * 2.0, sink: true, ground: true }); if (w) { if (crater) w.crater(p, r * .75, r * crater); w.stamp(p.x, p.z, r * 1.15, 0, .75); w.stamp(p.x, p.z, r * .5, 1, .7); } }
     fx.ring(p, r * 1.9, .34, { expand: true, c0: [1.8, 1.1, .5], c1: [.7, .25, .08], width: .3 }); E.pulse(p, 0xffa050, 30 + r * 30, r * 6 + 8, .4); if (r > 2.4) E.shock(p, .04 * r, Math.min(.09, .022 + .006 * r), .5); if (!quiet) this.audio?.play(r > 6 ? 'boomL' : r > 2.2 ? 'boom' : 'boomS', { p, v: clamp(.45 + r * .08, .4, 1.2) });
