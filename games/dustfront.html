@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>尘线</title>
+<meta name="claude:search" content="尘线（Dust Front）是一款网页 3D 机甲动作游戏：22 台机体、66 个互不重复的技能，在沙漠、溶洞、残骸带等九个战区里弹反、闪避、拆要塞、打战舰。包含八战区远征、王牌连战、无尽深渊、机甲对练和训练场，也能自己涂装。电脑用键鼠，手机横屏用双拇指按键。">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1d1a">
+<link rel="stylesheet" href="./dustfront/style.css">
+<script type="importmap">{"imports":{"three":"./shared/vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl" aria-label="战场画面"></canvas>
+  <canvas id="ov" aria-hidden="true"></canvas>
+
+  <div id="hud" class="off">
+    <div id="lz"><div id="stick"><i></i></div></div>
+    <div id="rz"></div>
+    <canvas id="map" width="208" height="208" aria-hidden="true"></canvas>
+    <div id="obj"><b></b><span></span></div>
+    <div id="boss"></div>
+    <div id="hz"></div>
+    <div id="banner" role="status"></div>
+    <div id="toasts"></div>
+    <div id="flash"></div>
+    <div id="pad"></div>
+    <div id="ring"><i></i></div>
+    <div id="cancel"></div>
+    <div id="tools"></div>
+    <div id="coach"></div>
+    <div id="lab" class="ui"></div>
+  </div>
+  <div id="card"></div>
+  <div id="veil"></div>
+
+  <main id="menu" class="ui"></main>
+  <div id="modal" class="ui" role="dialog" aria-modal="true"></div>
+
+  <div id="boot" class="ui">
+    <h1>尘线</h1>
+    <p id="boot-t">正在点火</p>
+    <div id="boot-b"><i></i></div>
+  </div>
+  <div id="turn"><b>把手机横过来</b><span>画面已经转好了</span></div>
+</div>
+<noscript>这个游戏需要 JavaScript 和 WebGL 2。</noscript>
+<script type="module" src="./dustfront/main.js"></script>
+</body>
+</html>

@@ -78,4 +78,8 @@ export const PAINTS = [
   { id: 'forest', name: '丛林墨绿', c: [0x4c5b3b, 0x262e1f, 0xc9a227] }, { id: 'ace', name: '王牌绯红', c: [0xb5202c, 0x2a1416, 0xe8c15a] }, { id: 'navy', name: '远洋蓝灰', c: [0x3f5f86, 0x1b2a40, 0xf0f3f7] }, { id: 'hazard', name: '工程警示', c: [0xe0a81c, 0x24262a, 0x24262a] },
   { id: 'mythic', name: '曜金神装', c: [0xd9a93a, 0x5a1420, 0xfff1c9], mythic: true },
 ];
-export const paletteOf = (m, paint) => { const p = m.r.pal.slice(), s = PAINTS.find(q => q.id === paint); if (s && s.c) { p[0] = s.c[0]; p[1] = s.c[1]; p[2] = s.c[2]; } return p; };
+/** paint is a factory scheme id, or { base, a, s, c, g } with own colours for armour, second, accent and glow. */
+export const paletteOf = (m, paint) => { const o = paint && typeof paint === 'object' ? paint : null, p = m.r.pal.slice(), s = PAINTS.find(q => q.id === (o ? o.base : paint)); if (s && s.c) { p[0] = s.c[0]; p[1] = s.c[1]; p[2] = s.c[2]; } if (o) { if (o.a >= 0) p[0] = o.a; if (o.s >= 0) p[1] = o.s; if (o.c >= 0) p[2] = o.c; if (o.g >= 0) p[5] = p[9] = o.g; } return p; };
+export const paintBase = p => (p && typeof p === 'object' ? p.base : p) || 'factory';
+/** Effect colour for a painted glow: same hue, lifted to the brightness the effects expect. */
+export const glowOf = (m, paint) => { const g = paint && typeof paint === 'object' ? paint.g : -1; if (!(g >= 0)) return m.glow; const q = [g >> 16 & 255, g >> 8 & 255, g & 255].map(v => Math.pow(v / 255, 2.2)), k = 2.4 / Math.max(.05, ...q); return q.map(v => Math.max(.2, v * k)); };

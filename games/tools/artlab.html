@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>art lab</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style>
+<script type="importmap">{"imports":{"three":"../shared/vendor/three.module.min.js"}}</script></head><body><canvas id="c"></canvas>
+<script type="module">
+// Renders machine portraits with the game's own engine. Two passes (black and white backdrop) give a clean alpha matte.
+import * as THREE from 'three';
+import { Engine } from '../shared/core/engine.js'; import { Sky } from '../shared/core/sky.js'; import { G } from '../shared/core/materials.js';
+import * as Mo from '../shared/core/models.js'; import { MECHS, paletteOf } from '../dustfront/mechs.js'; import { FOES, ACES } from '../dustfront/foes.js'; import { Rig } from '../shared/core/rig.js';
+const E = new Engine(document.getElementById('c'), { tier: 'high', fov: 24 }); E.auto = false; E.fx.vignette = 0;
+const sky = new Sky(E); sky.set({ top: 0x101820, mid: 0x55626a, hor: 0xc9b79c, sun: 0xffe2c0, stars: 0, clouds: .5, cloud: 0x40464a, cloudLit: 0xd0c0a8, envI: 1.05 }); G.uFog.value.set(0, .05, 0, 0); E.hemi.color.set(0xb9c7d2); E.hemi.groundColor.set(0x6b4a33); E.hemi.intensity = .9; E.setShadowSpan(9);
+const hidden = E.scene.children.filter(o => o.isMesh || o.isPoints); let rig = null;
+Object.assign(window, { MECHS, ACES, FOES, E, THREE, G, sky,
+  show(o) { if (rig) { rig.dispose(); rig = null; } const key = o.sun || [-.62, .5, .62]; E.setSun(new THREE.Vector3(...key), o.sunC || 0xfff0dc, o.sunK || 3.1); const m = Mo.buildMech(o.pal ? { ...o.r, pal: o.pal } : o.r); rig = window.rig = new Rig(E, m); rig.yaw = o.yaw ?? .5; rig.aim = o.aim ?? .42; rig.base = o.pose || 'ready'; rig.pitch = o.pitch || 0; for (let i = 0; i < 90; i++) { E.tick(1 / 60); rig.update(1 / 60, () => 0); } if (o.wing) { rig.wingT = o.wing; for (let i = 0; i < 60; i++) rig.update(1 / 60, () => 0); } const s = m.props.scale, c = E.camera, t = new THREE.Vector3(...(o.at || [0, 2.35, 0])).multiplyScalar(s), d = (o.dist || 15) * s, a = o.cam || 0; c.fov = o.fov || 24; c.position.set(t.x + Math.sin(a) * d, t.y + (o.up ?? .9) * s, t.z + Math.cos(a) * d); c.lookAt(t); c.updateProjectionMatrix(); E.focusSun(rig.pos); return m.tris; },
+  bg(v) { for (const o of hidden) o.visible = false; G.uFogCol.value.setRGB(v, v, v); E.fx.bloom = .55; E.render(); } });
+E.resize(innerWidth, innerHeight); window.ready = true; window.paletteOf = paletteOf;
+</script></body></html>
