@@ -17,6 +17,8 @@ export class Input {
   /** A narrow touch screen gets the whole stage turned 90 degrees, so play is always landscape. */
   fit() { const w = innerWidth, h = innerHeight, rot = h > w * 1.05 && (matchMedia('(pointer: coarse)').matches || Math.min(w, h) < 560); this.rot = rot; this.W = rot ? h : w; this.H = rot ? w : h; const s = this.stage.style; s.width = this.W + 'px'; s.height = this.H + 'px'; s.transformOrigin = '0 0'; s.transform = rot ? `translateX(${w}px) rotate(90deg)` : 'none'; this.stage.classList.toggle('rot', rot); this.stage.classList.toggle('compact', this.H < 520); this.onResize && this.onResize(this.W, this.H); }
   map(cx, cy) { return this.rot ? [cy, innerWidth - cx] : [cx, cy]; }
+  /** Hand the keyboard to a button; before the first click or key the browser would refuse. */
+  focus(b) { if (b && !this.touch && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) b.focus({ preventScroll: true }); }
   /** True while the keys belong to the game; menus keep Tab, Space and the arrows. */
   grab() { return true; }
   /** Arrow keys walk between the buttons of whatever page or sheet is open. */

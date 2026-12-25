@@ -84,6 +84,6 @@ export class HUD {
 
   /* ---------- sheets ---------- */
   /** A sheet over the scene; resolves through the callback with the pressed key. */
-  sheet(html, on, cls = '') { const m = $('modal'); m.className = 'ui ' + cls; m.innerHTML = html; m.onclick = e => { const b = e.target.closest('[data-k]'); if (!b || b.disabled) return; this.g.audio.play('tick', { v: .5 }); on(b.dataset.k, b); }; const f = m.querySelector('[data-focus]') || m.querySelector('button'); if (f && !this.g.input.touch) f.focus({ preventScroll: true }); return m; }
+  sheet(html, on, cls = '') { const m = $('modal'); m.className = 'ui ' + cls; m.innerHTML = html; m.onclick = e => { const b = e.target.closest('[data-k]'); if (!b || b.disabled) return; this.g.audio.play('tick', { v: .5 }); on(b.dataset.k, b); }; this.g.input.focus(m.querySelector('[data-focus]') || m.querySelector('button')); return m; }
   closeSheet() { const m = $('modal'); m.innerHTML = ''; m.onclick = null; }
 }
