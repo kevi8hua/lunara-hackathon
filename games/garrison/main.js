@@ -17,7 +17,7 @@ import { Profile, MEDALS } from './profile.js';
 import { ORDER } from './posts.js';
 import { clamp, damp, lerp, smooth } from '../shared/core/util.js';
 
-const V = THREE.Vector3, A = new V(), B = new V(), say = (t, k) => { $('boot-t').textContent = t; $('boot-b').firstElementChild.style.width = k * 100 + '%'; }, beat = () => new Promise(r => setTimeout(r, 0));
+const V = THREE.Vector3, A = new V(), B = new V(), say = (t, k) => { $('boot-t').textContent = t; window.booting = true; $('boot-b').firstElementChild.style.width = 50 + k * 50 + '%'; }, beat = () => new Promise(r => setTimeout(r, 0));
 
 class Game {
   constructor() { this.profile = new Profile(); this.mode = null; this.paused = false; this.bot = 0; this.coach = true; this.fresh = []; this.ended = false; this.scene = null; this.ang = .5; this.tilt = .06; this.vt = new V(0, 34, 0); this.vd = 120; this.waveN = 0; this.inBattle = false; }

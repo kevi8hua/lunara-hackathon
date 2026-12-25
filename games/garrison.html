@@ -8,6 +8,46 @@
 <meta name="theme-color" content="#2a262c">
 <link rel="stylesheet" href="./garrison/style.css">
 <script type="importmap">{"imports":{"three":"./shared/vendor/three.module.min.js"}}</script>
+<!-- modules: written by tools/preload.py -->
+<link rel="modulepreload" href="./garrison/main.js">
+<link rel="modulepreload" href="./shared/vendor/three.module.min.js">
+<link rel="modulepreload" href="./shared/vendor/three.core.min.js">
+<link rel="modulepreload" href="./shared/core/engine.js">
+<link rel="modulepreload" href="./shared/core/materials.js">
+<link rel="modulepreload" href="./shared/core/util.js">
+<link rel="modulepreload" href="./shared/core/sky.js">
+<link rel="modulepreload" href="./shared/core/particles.js">
+<link rel="modulepreload" href="./shared/core/fx.js">
+<link rel="modulepreload" href="./shared/core/audio.js">
+<link rel="modulepreload" href="./shared/core/input.js">
+<link rel="modulepreload" href="./garrison/sounds.js">
+<link rel="modulepreload" href="./garrison/war.js">
+<link rel="modulepreload" href="./garrison/field.js">
+<link rel="modulepreload" href="./shared/core/world.js">
+<link rel="modulepreload" href="./shared/core/kit.js">
+<link rel="modulepreload" href="./garrison/masonry.js">
+<link rel="modulepreload" href="./garrison/titan.js">
+<link rel="modulepreload" href="./garrison/walker.js">
+<link rel="modulepreload" href="./garrison/colossi.js">
+<link rel="modulepreload" href="./garrison/shield.js">
+<link rel="modulepreload" href="./shared/core/flow.js">
+<link rel="modulepreload" href="./shared/core/booms.js">
+<link rel="modulepreload" href="./garrison/posts.js">
+<link rel="modulepreload" href="./garrison/emplacements.js">
+<link rel="modulepreload" href="./garrison/shots.js">
+<link rel="modulepreload" href="./shared/core/props.js">
+<link rel="modulepreload" href="./garrison/escorts.js">
+<link rel="modulepreload" href="./garrison/crew.js">
+<link rel="modulepreload" href="./garrison/gunner.js">
+<link rel="modulepreload" href="./garrison/hud.js">
+<link rel="modulepreload" href="./garrison/icons.js">
+<link rel="modulepreload" href="./garrison/sight.js">
+<link rel="modulepreload" href="./garrison/lines.js">
+<link rel="modulepreload" href="./garrison/menu.js">
+<link rel="modulepreload" href="./garrison/modes.js">
+<link rel="modulepreload" href="./garrison/upgrades.js">
+<link rel="modulepreload" href="./garrison/profile.js">
+<!-- /modules -->
 </head>
 <body>
 <div id="stage">
@@ -38,6 +78,10 @@
   <div id="boot" class="ui"><h1>灰岩死守</h1><p id="boot-t">校准光学镜</p><div id="boot-b"><i></i></div></div>
   <div id="turn"><b>把手机横过来</b><span>画面已经转好了</span></div>
 </div>
+<script>{ // the bar follows the files as they arrive; the game takes over at half way
+  const bar = document.querySelector('#boot-b i'), all = document.querySelectorAll('link[rel="modulepreload"]').length; let n = 0;
+  if (self.PerformanceObserver) new PerformanceObserver((l, o) => { n += l.getEntries().filter(e => e.name.includes('.js')).length; if (window.booting) o.disconnect(); else bar.style.width = Math.min(1, n / all) * 50 + '%'; }).observe({ type: 'resource', buffered: true });
+}</script>
 <noscript>这个游戏需要 JavaScript 和 WebGL 2。</noscript>
 <script type="module" src="./garrison/main.js"></script>
 </body>

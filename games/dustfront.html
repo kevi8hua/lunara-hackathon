@@ -8,6 +8,53 @@
 <meta name="theme-color" content="#1b1d1a">
 <link rel="stylesheet" href="./dustfront/style.css">
 <script type="importmap">{"imports":{"three":"./shared/vendor/three.module.min.js"}}</script>
+<!-- modules: written by tools/preload.py -->
+<link rel="modulepreload" href="./dustfront/main.js">
+<link rel="modulepreload" href="./shared/vendor/three.module.min.js">
+<link rel="modulepreload" href="./shared/vendor/three.core.min.js">
+<link rel="modulepreload" href="./shared/core/engine.js">
+<link rel="modulepreload" href="./shared/core/materials.js">
+<link rel="modulepreload" href="./shared/core/util.js">
+<link rel="modulepreload" href="./shared/core/sky.js">
+<link rel="modulepreload" href="./shared/core/particles.js">
+<link rel="modulepreload" href="./shared/core/fx.js">
+<link rel="modulepreload" href="./shared/core/audio.js">
+<link rel="modulepreload" href="./shared/core/input.js">
+<link rel="modulepreload" href="./dustfront/battle.js">
+<link rel="modulepreload" href="./shared/core/rig.js">
+<link rel="modulepreload" href="./shared/core/kit.js">
+<link rel="modulepreload" href="./shared/core/models.js">
+<link rel="modulepreload" href="./shared/core/props.js">
+<link rel="modulepreload" href="./shared/core/booms.js">
+<link rel="modulepreload" href="./shared/core/world.js">
+<link rel="modulepreload" href="./dustfront/sectors.js">
+<link rel="modulepreload" href="./dustfront/modes.js">
+<link rel="modulepreload" href="./dustfront/foes.js">
+<link rel="modulepreload" href="./dustfront/mechs.js">
+<link rel="modulepreload" href="./dustfront/player.js">
+<link rel="modulepreload" href="./dustfront/weapons.js">
+<link rel="modulepreload" href="./dustfront/skills.js">
+<link rel="modulepreload" href="./dustfront/skills_a.js">
+<link rel="modulepreload" href="./dustfront/skillkit.js">
+<link rel="modulepreload" href="./dustfront/skills_b.js">
+<link rel="modulepreload" href="./dustfront/skills_c.js">
+<link rel="modulepreload" href="./dustfront/ults.js">
+<link rel="modulepreload" href="./dustfront/modules.js">
+<link rel="modulepreload" href="./dustfront/ai.js">
+<link rel="modulepreload" href="./dustfront/aces.js">
+<link rel="modulepreload" href="./dustfront/siege.js">
+<link rel="modulepreload" href="./dustfront/ships.js">
+<link rel="modulepreload" href="./dustfront/hazards.js">
+<link rel="modulepreload" href="./dustfront/pilot.js">
+<link rel="modulepreload" href="./shared/core/flow.js">
+<link rel="modulepreload" href="./dustfront/upgrades.js">
+<link rel="modulepreload" href="./dustfront/hud.js">
+<link rel="modulepreload" href="./dustfront/icons.js">
+<link rel="modulepreload" href="./dustfront/menu.js">
+<link rel="modulepreload" href="./dustfront/profile.js">
+<link rel="modulepreload" href="./dustfront/bay.js">
+<link rel="modulepreload" href="./dustfront/decal.js">
+<!-- /modules -->
 </head>
 <body>
 <div id="stage">
@@ -44,6 +91,10 @@
   </div>
   <div id="turn"><b>把手机横过来</b><span>画面已经转好了</span></div>
 </div>
+<script>{ // the bar follows the files as they arrive; the game takes over at half way
+  const bar = document.querySelector('#boot-b i'), all = document.querySelectorAll('link[rel="modulepreload"]').length; let n = 0;
+  if (self.PerformanceObserver) new PerformanceObserver((l, o) => { n += l.getEntries().filter(e => e.name.includes('.js')).length; if (window.booting) o.disconnect(); else bar.style.width = Math.min(1, n / all) * 50 + '%'; }).observe({ type: 'resource', buffered: true });
+}</script>
 <noscript>这个游戏需要 JavaScript 和 WebGL 2。</noscript>
 <script type="module" src="./dustfront/main.js"></script>
 </body>

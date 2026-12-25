@@ -17,7 +17,7 @@ import { Profile, MEDALS } from './profile.js';
 import { synergies } from './upgrades.js';
 import { autopilot } from './pilot.js';
 
-const stage = $('stage'), say = (t, k) => { $('boot-t').textContent = t; $('boot-b').firstElementChild.style.width = k * 100 + '%'; }, beat = () => new Promise(r => setTimeout(r, 0));
+const stage = $('stage'), say = (t, k) => { $('boot-t').textContent = t; window.booting = true; $('boot-b').firstElementChild.style.width = 50 + k * 50 + '%'; }, beat = () => new Promise(r => setTimeout(r, 0));
 
 class Game {
   constructor() { this.profile = new Profile(); this.bot = 0; this.paused = false; this.mode = null; this.last = 0; this.next = null; this.inBattle = false; }
