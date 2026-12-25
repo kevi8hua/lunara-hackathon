@@ -6,7 +6,7 @@ import { armorMat } from '../shared/core/kit.js';
 import { Mason, S } from './masonry.js';
 import { clamp, lerp, smooth, rng, TAU } from '../shared/core/util.js';
 
-export const SIZE = 980, START = -128, LINE = 262; // the machine starts at z = START; at z = LINE its feet are on the ridge
+export const SIZE = 980, START = -14, LINE = 262; // the machine starts at z = START; at z = LINE its feet are on the ridge
 /** Gun sites from left to right as the gunner sees them (looking down -Z). */
 export const SITES = {
   hive: { x: -158, z: 352, y: 41, r: 19 }, hammer: { x: -66, z: 330, y: 29, r: 17 }, beacon: { x: -8, z: 366, y: 45, r: 20 },

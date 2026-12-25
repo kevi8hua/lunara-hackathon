@@ -12,7 +12,7 @@ import { clamp, damp, lerp, rand, randInt, pick, chance, smooth, easeInOut, wrap
 const V = THREE.Vector3, M = THREE.Matrix4, Q = THREE.Quaternion, UP = new V(0, 1, 0);
 const A = new V(), B = new V(), D = new V(), O = new V(), C = new V(), T1 = new V(), T2 = new V();
 /** Damage families: against the shield, against a part, against plain armour. */
-export const TYPES = { kin: [1, 1, .10], ap: [.8, 1.3, .12], rail: [1, 1.2, .12], he: [.9, 1, .12], small: [.42, .40, .03], beam: [2, 1, .10], rocket: [.8, 1.25, .12], blast: [.8, 1, .06], burn: [.6, 1, .05] };
+export const TYPES = { kin: [1, 1, .10], ap: [.8, 1.3, .12], rail: [1, 1.2, .12], he: [.9, 1, .12], small: [.48, .46, .03], beam: [1.5, 1, .10], rocket: [.8, 1.25, .12], blast: [.8, 1, .06], burn: [.6, 1, .05] };
 
 /* ---------- ray tests in bone space; t runs 0..1 along a->b ---------- */
 function raySphere(a, b, x, y, z, r) { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, ox = a.x - x, oy = a.y - y, oz = a.z - z, k = dx * dx + dy * dy + dz * dz, q = ox * dx + oy * dy + oz * dz, c = ox * ox + oy * oy + oz * oz - r * r; if (c <= 0) return 0; const h = q * q - k * c; if (h < 0 || k < 1e-9) return null; const t = (-q - Math.sqrt(h)) / k; return t >= 0 && t <= 1 ? t : null; }
@@ -39,7 +39,7 @@ const _dq = new Q(), _mm = new M(), _m2 = new M(), _s1 = new V(1, 1, 1);
 
 export const BEAMC = { matins: [[1.3, 2.7, 2.9], [.22, .95, 1.15]], cathedral: [[2.0, 1.6, 3.5], [.55, .30, 2.3]] };
 /** Hit points in the machine tables are relative; these set how long a fight lasts. */
-const TOUGH = { shield: 4.2, part: 2.8, knee: 3.2, core: 9 };
+const TOUGH = { shield: 3.9, part: 2.6, knee: 3.0, core: 8.2 };
 const FALL = { matins: 'side', anvil: 'sink', cathedral: 'forward' };
 
 export class Titan {
@@ -130,7 +130,7 @@ export class Titan {
   menu() {
     const m = []; const add = (id, k, cd) => { if ((this.cd[id] ?? 0) <= this.t) m.push([id, k, cd]); }; const near = this.dist < 120;
     if (this.id === 'matins') { if (this.coils.length) add('beam', 3, 15); if (this.get('candle')) add('mortar', 3, 9); add('toll', 2.4, 17); add('call', 1.6, 42); }
-    else if (this.id === 'anvil') { if (this.get('bombard')) add('bombard', 3, 15); if (this.D.mortars.some(q => this.get(q[4]))) add('mortar', 3, 9); add('sortie', 2.8, 32); add('tremor', near ? 2.5 : 1.2, 20); }
+    else if (this.id === 'anvil') { if (this.get('bombard')) add('bombard', 3, 18); if (this.D.mortars.some(q => this.get(q[4]))) add('mortar', 3, 12); add('sortie', 2.8, 32); add('tremor', near ? 2.2 : .9, 26); }
     else { if (this.coils.length) add('beam', 3.2, 14); if (this.D.mortars.some(q => this.get(q[4]))) add('mortar', 2.6, 10); if (this.get('rotary')) add('rotary', 2.8, 11); if (this.get('organ')) add('horn', 2.2, 38); else add('call', 1.4, 44); }
     return m;
   }
@@ -172,7 +172,7 @@ export class Titan {
   }
   /** Lobbed salvo from every mortar still standing. Each shell can be shot out of the air. */
   *mortar() {
-    const W = this.W, post = this.aimPost('mortar'); if (!post) return; const M_ = this.D.mortars.filter(q => this.get(q[4])), each = this.id === 'matins' ? 7 : this.id === 'anvil' ? 3 : 4; W.emit('aim', { post, kind: 'mortar', t: 6 }); const n = Math.round(each * (this.rage ? 1.3 : 1)); for (let i = 0; i < n; i++) { for (const q of M_) { if (!this.get(q[4])) continue; const a = this.at(q), sp = (W.smoke > 0 ? 34 : 11), b = new V(post.pos.x + rand(-1, 1) * sp, 0, post.pos.z + rand(-1, 1) * sp * .8); if (i === 0) b.set(post.pos.x, 0, post.pos.z); b.y = W.field.height(b.x, b.z); W.shots.lob({ kind: 'mortar', a, b, T: rand(5.4, 6.4), dmg: 105 * this.o.dmg, r: 11, hp: 26, c: this.id === 'matins' ? [2.6, 1.7, .6] : [3.2, 1.3, .4] }); W.booms.muzzle('missile', a, UP, [2.4, 1.4, .6], 3); W.ps.smoke(a, W.n(5), { r: 1, up: 9, out: 3, life: 2.4, s0: 1.8, s1: 6, op: .45 }); W.sound('mortar', a, { v: 1.2, r: .7 }); } yield wait(M_.length > 2 ? .5 : .36); }
+    const W = this.W, post = this.aimPost('mortar'); if (!post) return; const M_ = this.D.mortars.filter(q => this.get(q[4])), each = this.id === 'matins' ? 7 : this.id === 'anvil' ? 2 : 4; W.emit('aim', { post, kind: 'mortar', t: 6 }); const n = Math.round(each * (this.rage ? 1.3 : 1)); for (let i = 0; i < n; i++) { for (const q of M_) { if (!this.get(q[4])) continue; const a = this.at(q), sp = (W.smoke > 0 ? 34 : 11), b = new V(post.pos.x + rand(-1, 1) * sp, 0, post.pos.z + rand(-1, 1) * sp * .8); if (i === 0) b.set(post.pos.x, 0, post.pos.z); b.y = W.field.height(b.x, b.z); W.shots.lob({ kind: 'mortar', a, b, T: rand(5.4, 6.4), dmg: 105 * this.o.dmg, r: 11, hp: 26, c: this.id === 'matins' ? [2.6, 1.7, .6] : [3.2, 1.3, .4] }); W.booms.muzzle('missile', a, UP, [2.4, 1.4, .6], 3); W.ps.smoke(a, W.n(5), { r: 1, up: 9, out: 3, life: 2.4, s0: 1.8, s1: 6, op: .45 }); W.sound('mortar', a, { v: 1.2, r: .7 }); } yield wait(M_.length > 2 ? .5 : .36); }
   }
   /** Spinning gun: a stitched line of tracer that walks over a position. */
   *rotary() {
@@ -197,12 +197,12 @@ export class Titan {
   /** One enormous shell. It can be broken up in flight. */
   *bombard() {
     const W = this.W, w = this.w, post = this.aimPost('bombard'); if (!post) return; w.walk = false; W.emit('aim', { post, kind: 'bombard', t: 9 }); post.mark = { kind: 'bombard', t: 3, T: 3 }; const T = 6.6, b = post.pos.clone(); if (W.smoke > 0) b.add(D.set(rand(-24, 24), 0, rand(-18, 18))); b.y = W.field.height(b.x, b.z); let t = 0; const G = w.gun.R; W.sound('breech', this.pos, { v: 1.4, r: .5 }); yield dt => { t += dt; this.bear('R', b); G.tp = .92; if (this.by.bombard) this.by.bombard.w.u.heat.value = Math.min(1, t / 3); w.crouch = .14 * Math.min(1, t / 2); return t > 3 || !this.get('bombard'); }; if (!this.get('bombard')) return;
-    const a = this.at(this.D.muzzleR); W.sound('howitzer', a, { v: 1.7, r: .7 }); W.booms.muzzle('shell', a, w.dir(BN.gunR, 0, 0, 1, new V()), [3.4, 1.7, .5], 9); W.ps.smoke(a, W.n(26), { r: 4, up: 9, out: 13, life: 4, s0: 4, s1: 15, op: .6, heat: 1 }); W.E.pulse(a, 0xffa050, 16000, 160, .4); G.kick = 2.4; w.quake = 1.3; W.quake(a, .8); W.shots.lob({ kind: 'bombard', a, b, T, dmg: 640 * this.o.dmg, r: 24, hp: 420 * this.o.hp, c: [3.4, 1.4, .3], post }); post.mark = { kind: 'bombard', t: T, T }; W.later(T, () => { if (post.mark && post.mark.kind === 'bombard') post.mark = null; }); this.by.bombard.w.u.heat.value = .2; yield wait(1.6); G.ty = null; yield wait(1.2);
+    const a = this.at(this.D.muzzleR); W.sound('howitzer', a, { v: 1.7, r: .7 }); W.booms.muzzle('shell', a, w.dir(BN.gunR, 0, 0, 1, new V()), [3.4, 1.7, .5], 9); W.ps.smoke(a, W.n(26), { r: 4, up: 9, out: 13, life: 4, s0: 4, s1: 15, op: .6, heat: 1 }); W.E.pulse(a, 0xffa050, 16000, 160, .4); G.kick = 2.4; w.quake = 1.3; W.quake(a, .8); W.shots.lob({ kind: 'bombard', a, b, T, dmg: 580 * this.o.dmg, r: 24, hp: 340 * this.o.hp, c: [3.4, 1.4, .3], post }); post.mark = { kind: 'bombard', t: T, T }; W.later(T, () => { if (post.mark && post.mark.kind === 'bombard') post.mark = null; }); this.by.bombard.w.u.heat.value = .2; yield wait(1.6); G.ty = null; yield wait(1.2);
   }
   /** Gates open: armour rolls out and the furnace stands bare. */
   *sortie() { const W = this.W, w = this.w; w.walk = false; W.emit('gate', { t: 9 }); W.sound('unslam', this.pos, { v: 1.5, r: .5 }); let t = 0; yield dt => { t += dt; w.crouch = .34 * smooth(t / 1.6); if (this.guards.length) w.openT = 1; return t > 1.8; }; const g = this.at(this.D.gate); W.escorts.wave('anvil', this.rage, g); yield wait(7); t = 0; if (this.guards.length) { w.openT = 0; W.sound('slam', this.pos, { v: 1.4, r: .5 }); } yield dt => { t += dt; w.crouch = .34 * (1 - smooth(t / 1.6)); return t > 1.6; }; }
   /** All four feet hammer the ground: rockfall along the ridge. */
-  *tremor() { const W = this.W, w = this.w; w.walk = false; yield until(() => w.legs.every(l => l.planted), 3); for (let i = 0; i < 3; i++) { let t = 0; W.emit('aim', { all: true, kind: 'tremor', t: 1.4 }); yield dt => { t += dt; w.crouch = -.10 * Math.sin(Math.min(1, t / 1.0) * Math.PI); return t > 1; }; w.quake = 2.2; for (const l of w.legs) { this.footfall(l.p, l, 1); } W.fx.wall(T1.set(this.pos.x, this.pos.y + 1, this.pos.z), 14, 16, 9, 2.4, { style: 1, c0: W.ps.dustCol, c1: sc(W.ps.dustCol, .6), expand: 260, ground: true, sink: true }); W.later(clamp(this.dist / 260, .1, 1.6), () => { for (const p of W.living()) { W.strike(p, 'tremor'); p.hurt(48 * this.o.dmg, 'tremor'); } W.rockfall(); }); yield wait(.7); } }
+  *tremor() { const W = this.W, w = this.w; w.walk = false; yield until(() => w.legs.every(l => l.planted), 3); for (let i = 0; i < 3; i++) { let t = 0; W.emit('aim', { all: true, kind: 'tremor', t: 1.4 }); yield dt => { t += dt; w.crouch = -.10 * Math.sin(Math.min(1, t / 1.0) * Math.PI); return t > 1; }; w.quake = 2.2; for (const l of w.legs) { this.footfall(l.p, l, 1); } W.fx.wall(T1.set(this.pos.x, this.pos.y + 1, this.pos.z), 14, 16, 9, 2.4, { style: 1, c0: W.ps.dustCol, c1: sc(W.ps.dustCol, .6), expand: 260, ground: true, sink: true }); W.later(clamp(this.dist / 260, .1, 1.6), () => { for (const p of W.living()) { W.strike(p, 'tremor'); p.hurt(30 * this.o.dmg, 'tremor'); } W.rockfall(); }); yield wait(.7); } }
   /** The cathedral's judgement: one cut across the whole ridge. */
   *wrath() {
     const W = this.W, w = this.w, [c0, c1] = BEAMC.cathedral; w.walk = false; this.coilHit = 0; const T = 5.6, L = W.living().slice().sort((a, b) => a.pos.x - b.pos.x); if (chance(.5)) L.reverse(); L.forEach((p, i) => { p.mark = { kind: 'beam', t: T + (i + 1) * .62 + i * .34 - 1.05, T }; }); W.emit('wrath', { t: T, list: L }); W.sound('warhorn', this.pos, { v: 1.4, r: 1.1 }); W.sound('toll', this.pos, { v: 1, r: .7 }); w.openT = 1; const lamp = this.keep(W.E.holdLight(0x9a7cff, 0, 170)), hum = this.keep(W.loop('gravity', .3)); this.keep(W.sw.spawn(SWARM.vortex, { pos: this.chest(), count: 2600, dur: T, rad: 44, aux: .3, size: .42, streak: 1.6, colors: [c0, sc(c0, .5), c1] })); let t = 0, z = 0;

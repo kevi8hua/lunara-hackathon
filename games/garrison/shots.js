@@ -63,7 +63,7 @@ export class Shots {
   land(s) {
     const W = this.W, p = s.p.copy(s.to); p.y = W.field.height(p.x, p.z) + .4; const near = W.living().filter(q => W.dist2(q.pos, p) < s.r + q.site.r * .45);
     if (s.kind === 'tracer') { W.booms.spark('rock', p, null, [2.4, 1.2, .4], 3); if (chance(.2)) W.sound('hit', p, { v: .5 }); for (const q of near) q.hurt(s.dmg, s.src); return; }
-    const big = s.kind === 'bombard'; W.booms.go('he', p, big ? 22 : s.r * .72, null, { crater: big ? .10 : .13 }); if (big) { W.booms.dirt(p, 18, [1, .6, .3], { crater: 0 }); W.quake(p, 1.6); W.fx.wall(p, 6, 8, 60, 1.6, { style: 6, c0: [2, 1.1, .5], c1: [.6, .2, .06] }); W.adapt(.6); } else W.quake(p, .3);
+    const big = s.kind === 'bombard'; W.booms.go('he', p, big ? 22 : s.r * .72, null, { crater: big ? .10 : .13, smoke: W.me && W.dist2(W.me.pos, p) < 34 ? .3 : 1 }); if (big) { W.booms.dirt(p, 18, [1, .6, .3], { crater: 0 }); W.quake(p, 1.6); W.fx.wall(p, 6, 8, 60, 1.6, { style: 6, c0: [2, 1.1, .5], c1: [.6, .2, .06] }); W.adapt(.6); } else W.quake(p, .3);
     for (const q of near) { const d = Math.max(0, W.dist2(q.pos, p) - q.site.r * .45); q.hurt(s.dmg * clamp(1.15 - d / s.r, .25, 1), s.src || s.kind); if (q.mark && q.mark.kind === 'bombard') q.mark = null; }
   }
   /** Shot down before it could land. */

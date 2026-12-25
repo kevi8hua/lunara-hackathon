@@ -68,7 +68,7 @@ const cathedral = {
     for (let i = 0; i < 2; i++) { k.bone(thigh(i)); thighBone(k, 9.6, 5.2); k.bone(shin(i)); towerShin(k, 15.2, 4.7, { n: 12, fins: 6 }); k.bone(foot(i)); clawFoot(k, 3.6, 8.0, [0, .62, -.62, Math.PI - .5, Math.PI + .5], 3.0); }
   },
   parts: [
-    { id: 'core', n: '玫瑰窗核心', b: hull, hp: 5200, core: true, vol: [['s', 0, 6.6, 10.4, 4.5]], draw(k) { k.slot(S.second).at(0, 6.6, 10.6, q => q.rose(4.4, { seg: 30, petals: 12, d: .5 })); } },
+    { id: 'core', n: '玫瑰窗核心', b: hull, hp: 4700, core: true, vol: [['s', 0, 6.6, 10.4, 4.5]], draw(k) { k.slot(S.second).at(0, 6.6, 10.6, q => q.rose(4.4, { seg: 30, petals: 12, d: .5 })); } },
     { id: 'doorL', n: '胸甲闸门', b: doorL, hp: 1500, guard: 'core', vol: [['b', -2.5, 0, .3, 2.6, 4.9, .6]], draw(k) { door(k, -1); } },
     { id: 'doorR', n: '胸甲闸门', b: doorR, hp: 1500, guard: 'core', vol: [['b', 2.5, 0, .3, 2.6, 4.9, .6]], draw(k) { door(k, 1); } },
     { id: 'beam', n: '右臂裁决炮', b: gunR, hp: 0, shell: true, vol: [['c', 0, 0, -3, 0, 0, 19, 2.9]], draw(k) { beamGun(k, 1); } },
@@ -150,7 +150,7 @@ const anvil = {
     for (let i = 0; i < 4; i++) { k.bone(thigh(i)); thighBone(k, 8.6, 5.0); k.bone(shin(i)); towerShin(k, 10.6, 4.0, { n: 10, fins: 5, slim: 1.02 }); k.bone(foot(i)); clawFoot(k, 2.6, 6.6, [0, 1.05, -1.05, 2.1, -2.1], 2.8); }
   },
   parts: [
-    { id: 'core', n: '熔炉核心', b: hull, hp: 4600, core: true, vol: [['s', 0, 3.2, 14.6, 3.2]], draw(k) { k.at(0, 3.2, 13.8, q => { q.slot(S.metal).rose(2.9, { seg: 20, petals: 8, d: .5, lit: S.hot }); q.slot(S.hot).at(0, 0, -.2, z => z.sphere(1.8, 14, 9)); }); } },
+    { id: 'core', n: '熔炉核心', b: hull, hp: 4200, core: true, vol: [['s', 0, 3.2, 14.6, 3.2]], draw(k) { k.at(0, 3.2, 13.8, q => { q.slot(S.metal).rose(2.9, { seg: 20, petals: 8, d: .5, lit: S.hot }); q.slot(S.hot).at(0, 0, -.2, z => z.sphere(1.8, 14, 9)); }); } },
     { id: 'gateL', n: '城门', b: doorL, hp: 1700, guard: 'core', gate: true, vol: [['b', -1.8, 2.6, 0, 1.9, 4.6, .7]], draw(k) { gate(k, -1); } },
     { id: 'gateR', n: '城门', b: doorR, hp: 1700, guard: 'core', gate: true, vol: [['b', 1.8, 2.6, 0, 1.9, 4.6, .7]], draw(k) { gate(k, 1); } },
     { id: 'bombard', n: '碎城巨臼', b: gunR, hp: 2600, vol: [['c', 0, 0, -2.5, 0, 0, 8.5, 3.2]], draw(k) { k.push(0, 0, 0, Math.PI / 2, 0, 0); k.slot(S.armor).lathe([[0, -4.4], [2.4, -4.2], [3.3, -2.8], [3.3, 1.4], [2.8, 2.2], [2.8, 6.8], [3.5, 7.4], [3.7, 8.6], [3.2, 9.4], [2.3, 9.4], [2.1, 8.4], [2.1, 2]], 18, { cap: false }); k.slot(S.accent); for (const [r, y] of [[3.42, -2.4], [3.42, .8], [2.94, 3.6], [2.94, 5.8], [3.8, 8.6]]) k.at(0, y, 0, q => q.lathe([[r, -.3], [r + .14, 0], [r, .3]], 18, { cap: false })); k.slot(S.hot).at(0, 2.4, 0, q => q.cyl(2.05, .2, 14)); k.pop(); k.slot(S.metal).at(0, 0, 0, 0, Math.PI / 2, 0, q => q.rod(1.4, 8.4, 14)); k.slot(S.second).at(0, 3.4, -.8, q => q.sun(1.3)); } },
