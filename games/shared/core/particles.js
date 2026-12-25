@@ -48,7 +48,7 @@ void main(){
   float cell = mod(a3.w, 32.), st = floor(a3.w / 32.); float lit = step(1., a4.w), op = fract(a4.w);
   float h = fract(sin(dot(a0.xyz, vec3(12.9, 78.2, 37.7)) + a0.w) * 43758.5453);
   float size = mix(a2.x, a2.y, 1. - (1. - k) * (1. - k));
-  if (st > 0. || lit > .5) { float gy = uHM.w; if (uHM.z > 0.) { vec2 q = p.xz / uHM.z + .5; if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) gy = texture2D(uHeight, q).r; } if (p.y < gy + .05) { p.y = gy + .05; if (a2.w > 0.) vel.y = 0.; } }
+  if (st > 0. || lit > .5) { float gy = uHM.w; if (uHM.z > 0.) { vec2 q = p.xz / uHM.z + .5; if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) gy = max(gy, texture2D(uHeight, q).r); } if (p.y < gy + .05) { p.y = gy + .05; if (a2.w > 0.) vel.y = 0.; } }
   float fade = lit > .5 ? smoothstep(0., .1, k) * (1. - smoothstep(.45, 1., k)) : min(1., k * 24.) * (1. - k * k * k);
   vC = vec4(mix(a3.rgb, a4.rgb, smoothstep(0., .62, k)), op / .99 * fade); vM = vec4(cell, lit, k, max(floor(a4.w) - 1., 0.) * .125 * exp(-k * 3.4));
   vec4 mv = viewMatrix * vec4(p, 1.); vec2 c = position.xy; vC.a *= smoothstep(size * .6 + 1., size * 1.6 + 4., -mv.z);
@@ -60,7 +60,7 @@ const FRAG = /* glsl */`
 uniform sampler2D uAtlas, uHeight; uniform vec4 uHM; uniform vec3 uAmb; varying vec2 vUv; varying vec4 vC; varying vec4 vM; varying vec3 vW;
 void main(){
   vec4 t = texture2D(uAtlas, vUv); float fa = 1. - fogAmt(vW);
-  if (vM.y > .5) { float a = t.r * smoothstep(vM.z * .85, vM.z * .85 + .28, t.b) * vC.a; vec2 hq = vW.xz / max(uHM.z, 1.) + .5; if (uHM.z > 0. && hq.x > 0. && hq.x < 1. && hq.y > 0. && hq.y < 1.) a *= smoothstep(-.02, .95, vW.y - texture2D(uHeight, hq).r); if (a < .004) discard; float T = vM.w * (1.5 - t.g * 1.15); vec3 fire = vec3(1., .27, .035) * smoothstep(.10, .85, T) * 2.5 + vec3(.9, .72, .26) * smoothstep(.70, 1.7, T) * 2.4; vec3 am = mix(vec3(dot(uAmb, vec3(.36, .42, .22))), uAmb, .6); vec3 c = min(vC.rgb, vec3(1.)) * am * (.35 + t.g * 1.25) + fire; gl_FragColor = vec4(applyFog(c, vW) * a, a); }
+  if (vM.y > .5) { float a = t.r * smoothstep(vM.z * .85, vM.z * .85 + .28, t.b) * vC.a; vec2 hq = vW.xz / max(uHM.z, 1.) + .5; float gy = uHM.w; if (uHM.z > 0. && hq.x > 0. && hq.x < 1. && hq.y > 0. && hq.y < 1.) gy = max(gy, texture2D(uHeight, hq).r); a *= smoothstep(-.02, .95, vW.y - gy); if (a < .004) discard; float T = vM.w * (1.5 - t.g * 1.15); vec3 fire = vec3(1., .27, .035) * smoothstep(.10, .85, T) * 2.5 + vec3(.9, .72, .26) * smoothstep(.70, 1.7, T) * 2.4; vec3 am = mix(vec3(dot(uAmb, vec3(.36, .42, .22))), uAmb, .6); vec3 c = min(vC.rgb, vec3(1.)) * am * (.35 + t.g * 1.25) + fire; gl_FragColor = vec4(applyFog(c, vW) * a, a); }
   else { float a = t.r * vC.a * fa; if (a < .003) discard; gl_FragColor = vec4(vC.rgb * a * (.6 + .4 * t.g), 0.); }
 }`;
 
@@ -115,6 +115,8 @@ export class Particles {
     b.needsUpdate = true; this.from = -1; this.count = 0;
   }
   clear() { for (let i = 0; i < this.cap; i++) this.data[i * STRIDE + 3] = -99; this.buf.clearUpdateRanges(); this.buf.addUpdateRange(0, this.cap * STRIDE); this.buf.needsUpdate = true; this.from = -1; this.count = 0; }
+  /** A flat raised floor (hangar deck, bunker) that smoke rests on; null goes back to bare terrain. */
+  setFloor(y) { this.u.uHM.value.w = y ?? -50; }
   setHeight(tex, size) { this.u.uHeight.value = tex; this.u.uHM.value.z = tex ? size : 0; }
 }
 

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { J } from '../shared/core/rig.js';
 import { BADGES } from './icons.js';
 
-const sheet = (o) => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'), col = '#' + (o.color ?? 0xf2ead8).toString(16).padStart(6, '0'); g.fillStyle = col; g.strokeStyle = 'rgba(16,18,17,.75)'; g.lineJoin = 'round';
+const sheet = (o) => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'), col = '#' + (o.color ?? 0xf2ead8).toString(16).padStart(6, '0'); g.fillStyle = col; g.strokeStyle = o.dark ? 'rgba(242,234,216,.7)' : 'rgba(16,18,17,.75)'; g.lineJoin = 'round';
   if (BADGES[o.badge]) { g.save(); g.translate(128, 128); g.scale(4.4, 4.4); const p = new Path2D(BADGES[o.badge]); g.lineWidth = 3; g.stroke(p); g.fill(p, 'evenodd'); g.restore(); }
   if (o.num) { g.font = '700 190px "Saira Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 14; g.strokeText(o.num, 384, 138); g.fillText(o.num, 384, 138); }
   g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 260 * (o.wear ?? .35) + 20; i++) { g.globalAlpha = Math.random() * .8; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 256, 1 + Math.random() * 7, 1 + Math.random() * 3, Math.random() * 3, 0, 7); g.fill(); }

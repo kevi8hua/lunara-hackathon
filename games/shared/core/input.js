@@ -10,7 +10,7 @@ export class Input {
     stage.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; const [x, y] = this.map(e.clientX, e.clientY), m = this.mouse; m.dx += e.movementX || x - m.x; m.dy += e.movementY || y - m.y; m.x = x; m.y = y; m.seen = true; });
     stage.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { this.touch = true; return; } this.touch = false; const [x, y] = this.map(e.clientX, e.clientY); this.mouse.x = x; this.mouse.y = y; if (e.target.closest?.('button,.ui,input,a')) return; this.mouse.b |= 1 << e.button; this.hits.add('Mouse' + e.button); });
     addEventListener('pointerup', e => { if (e.pointerType === 'touch') return; this.mouse.b &= ~(1 << e.button); this.ups.add('Mouse' + e.button); });
-    stage.addEventListener('wheel', e => { if (e.target.closest?.('.scroll')) return; this.mouse.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false }); stage.addEventListener('touchmove', e => { if (!e.target.closest?.('.scroll')) e.preventDefault(); }, { passive: false });
+    stage.addEventListener('wheel', e => { if (e.target.closest?.('.scroll')) return; this.mouse.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false }); stage.addEventListener('touchmove', e => { if (e.cancelable && !e.target.closest?.('.scroll')) e.preventDefault(); }, { passive: false });
     const fit = () => this.fit(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); this.fit();
   }
   /** A narrow touch screen gets the whole stage turned 90 degrees, so play is always landscape. */

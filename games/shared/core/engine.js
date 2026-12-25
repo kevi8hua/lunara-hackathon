@@ -73,7 +73,7 @@ export class Engine {
         float L = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(L), c, sat), 0.);
         c = tone(c); c = pow(c, vec3(1. / 2.2)); c = clamp((c - .5) * contrast + .5 + lift, 0., 1.);
         vec2 q = vUv - .5; float v = dot(q, q); c *= 1. - vig * smoothstep(.12, .62, v * 1.25); c *= 1. - dark;
-        c = mix(c, vec3(.62, .04, .03) * (.5 + c), danger * smoothstep(.10, .55, v * 1.3) * .8);
+        c = mix(c, vec3(.62, .04, .03) * (.5 + c), danger * smoothstep(.22, .72, v * 1.3) * .8);
         c = mix(c, 1. - c, smoothstep(.38, .52, invert)); c = mix(c, flashCol, clamp(flash, 0., 1.));
         c += (texture2D(uNoise, vUv * res / 512. + fract(time * vec2(3.7, 5.3))).a - .5) * .022;
         gl_FragColor = vec4(c, 1.); }`, {
@@ -88,6 +88,8 @@ export class Engine {
     this.hemi = new THREE.HemisphereLight(0x8899bb, 0x332a22, .5); this.scene.add(this.hemi);
     this.setShadowSpan(46);
   }
+  /** Compile every material in the scene for the real render target, so nothing hitches on first use. */
+  async warm() { const r = this.renderer; r.setRenderTarget(this.rt); try { if (r.compileAsync) await Promise.race([r.compileAsync(this.scene, this.camera), new Promise(q => setTimeout(q, 9000))]); else r.compile(this.scene, this.camera); } finally { r.setRenderTarget(null); } }
   /** Half-width of the shadowed square that follows the camera focus. */
   setShadowSpan(k, depth = 160) { const c = this.sun.shadow.camera; c.left = -k; c.right = k; c.top = k; c.bottom = -k; c.near = 1; c.far = depth; c.updateProjectionMatrix(); this.span = k; this.sunDist = depth * .5; }
   setSun(dir, color, intensity) { G.uSunDir.value.copy(dir).normalize(); this.sun.color.set(color); this.sun.intensity = intensity; }
@@ -135,7 +137,7 @@ export class Engine {
   /** World position to 0..1 screen space (y up). z > 1 means behind the camera. */
   project(p, out = new THREE.Vector3()) { out.copy(p).project(this.camera); out.x = out.x * .5 + .5; out.y = out.y * .5 + .5; return out; }
   shock(p, size = .5, k = .05, life = .55) { if (this.shocks.length > 3) this.shocks.shift(); this.shocks.push({ p: p.clone ? p.clone() : new THREE.Vector3(p.x, p.y, p.z), size, k, life, t: 0 }); }
-  flash(k, color = 0xffffff) { this.fx.flash = Math.max(this.fx.flash, k); this.fx.flashCol.set(color); }
+  flash(k, color = 0xffffff) { if (this.fx.calm) k *= .2; this.fx.flash = Math.max(this.fx.flash, k); this.fx.flashCol.set(color); }
   /** Slice the picture along a line through world point p: used by the iaido cuts. */
   slice(p, angle, w = .02) { const s = this.project(p); this.cut.x = s.x; this.cut.y = s.y; this.cut.a = angle; this.cut.w = w; this.cut.on = 1; }
 

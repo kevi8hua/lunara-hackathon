@@ -10,6 +10,7 @@ export class Pilot {
     const u = this.u, B = u.B, I = u.I; I.mx = I.mz = 0; I.fire = I.boost = I.up = false; I.yaw = null; I.p = null; I.manual = false; if (!u.alive) return; this.t += dt; for (const k of ['flip', 'next', 'dodgeCd', 'jumpCd', 'seeT']) this[k] -= dt;
     let t = u.lock && u.lock.alive && !u.lock.phantom ? u.lock : null; if (!t || this.t - (this.pick || -9) > 1) { this.pick = this.t; const n = this.choose(); if (n) t = n; u.lock = t; }
     if (!t) { const q = this.goal || vec(0, 0, 0); this.walk(q.x, q.z, .8, dt); return; }
+    if (!u.autoAim) { I.yaw = yawOf(t.pos.x - u.pos.x, t.pos.z - u.pos.z); I.tgt = t; }
     const d = dist2(t.pos, u.pos) - t.r, melee = !!u.prim.melee, reach = Math.min(u.prim.range || 30, 60); if (this.seeT <= 0) { this.seeT = .2; this.see = B.los(u.mid(), t.mid()); }
     const low = u.hp < u.max * .32, keep = melee ? 2.2 : clamp(reach * .46, 9, 22) + (low ? 6 : 0); if (this.flip <= 0) { this.flip = rand(1.4, 3.4); if (chance(.5)) this.side *= -1; }
     if (melee && d > 3.4 || !melee && (d > keep * 1.5 || !this.see)) { this.walk(t.pos.x, t.pos.z, 1, dt); I.boost = d > 16 && u.en > 50; } else { const a = yawOf(u.pos.x - t.pos.x, u.pos.z - t.pos.z) + this.side * (melee ? .8 : .5); this.walk(t.pos.x + Math.sin(a) * keep, t.pos.z + Math.cos(a) * keep, melee ? .7 : .95, dt); }
