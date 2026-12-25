@@ -5,8 +5,8 @@ import { COLOSSI } from './colossi.js';
 import { HOURS } from './field.js';
 import { ORDER, POSTS } from './posts.js';
 import { offer, upById } from './upgrades.js';
-import { grade } from './profile.js';
-import { pick, chance } from '../shared/core/util.js';
+import { grade, RANKS } from './profile.js';
+import { pick, chance, like, table, list, int, has } from '../shared/core/util.js';
 
 export const ACTS = [
   { n: '第一幕', hour: 'dawn', titan: 'matins', t: '雾里先传来钟声', d: '五点四十分，九号观察哨报告：谷底有一座钟楼在走。它敲一下，山就抖一下。', end: '钟楼倒了。更远的雾里，又有什么在动。' },
@@ -17,8 +17,10 @@ export const ACTS = [
 export const wave = n => ({ hp: 1 + (n - 1) * .16 + Math.pow(n - 1, 2) * .012, shield: 1 + (n - 1) * .12, dmg: 1 + (n - 1) * .09, pace: Math.min(1.7, 1 + (n - 1) * .055), esc: Math.min(2.2, 1 + (n - 1) * .10), speed: Math.min(1.35, 1 + (n - 1) * .03) });
 const scaled = (d, w) => ({ ...d, hp: d.hp * w.hp, shield: d.shield * w.shield, dmg: d.dmg * w.dmg, pace: d.pace * w.pace, esc: d.esc * w.esc, speed: d.speed * w.speed });
 
+const SUM = { time: 0, dmg: 0, lost: 0, parts: 0, cuts: 0, perfect: 0, downed: 0, kills: 0, taken: 0, orders: 0 };
+
 class Mode {
-  constructor(game, o = {}) { this.g = game; this.W = game.W; this.o = o; this.diff = o.diff || 'regular'; this.over = false; this.ups = []; this.keep = null; this.sum = { time: 0, dmg: 0, lost: 0, parts: 0, cuts: 0, perfect: 0, downed: 0, kills: 0, taken: 0, orders: 0 }; }
+  constructor(game, o = {}) { this.g = game; this.W = game.W; this.o = o; this.diff = o.diff || 'regular'; this.over = false; this.ups = []; this.keep = null; this.sum = { ...SUM }; }
   start() { this.flow = new Flow(this.run()); }
   update(dt) { if (!this.over && this.flow) { this.flow.update(dt); if (this.flow.done) this.end(); } }
   end() { if (this.over) return; this.over = true; this.g.leave(this); }
@@ -34,19 +36,33 @@ class Mode {
 }
 
 /* ---------- campaign ---------- */
+/** Positions the engineers bring back after a lost act. */
+const AID = 2;
+/** A saved campaign, if it can be fought on: the act has to exist, any other part that makes no sense is replaced by a plain one. */
+export function savedRun(r) {
+  if (!r || !Number.isInteger(r.act) || !ACTS[r.act]) return null; const k = table(r.keep, (id, hp) => ORDER.includes(id) && hp > 0 && hp <= 1), keep = Object.keys(k).length ? k : null;
+  return { act: r.act, ups: list(r.ups, upById), keep, diff: DIFFS[r.diff]?.n ? r.diff : 'regular', sum: like(SUM, r.sum), ranks: ACTS.slice(0, r.act).map((_, i) => (RANKS.includes(r.ranks?.[i]) ? r.ranks[i] : 'C')), due: !!keep && r.due === true, aid: keep ? int(r.aid, 0, AID, has(r, 'aid') ? 0 : AID) : 0 }; /* a save from before the engineers came may hold a ruin nobody could win from: they come at once */
+}
 export class Campaign extends Mode {
-  constructor(g, o) { super(g, o); this.name = '战役'; this.act = 0; const r = o.resume; if (r) { this.act = r.act; this.ups = (r.ups || []).filter(upById); this.keep = r.keep; this.diff = DIFFS[r.diff] ? r.diff : 'regular'; Object.assign(this.sum, r.sum || {}); this.ranks = r.ranks || []; } this.ranks ||= []; }
-  saveRun() { const p = this.g.profile; p.run = this.act < 3 ? { act: this.act, ups: this.ups, keep: this.keep, diff: this.diff, sum: this.sum, ranks: this.ranks } : null; p.save(); }
+  constructor(g, o) { super(g, o); this.name = '战役'; this.act = 0; this.ranks = []; this.due = false; this.aid = 0; Object.assign(this, savedRun(o.resume)); }
+  saveRun() { const p = this.g.profile; p.run = savedRun(this); p.lost = false; p.save(); }
   *run() {
     const { g } = this; this.saveRun(); while (this.act < 3) {
+      if (this.due) { yield* this.rest(); this.due = false; this.saveRun(); g.ui.closeSheet(); } if (this.aid) yield* this.relief();
       const A = ACTS[this.act], keep0 = this.keep && { ...this.keep }, sum0 = { ...this.sum }; yield* this.ask(done => g.pages.brief(A, this, done)); g.ui.closeSheet(); const r = yield* this.battle({ hour: A.hour, titan: A.titan }); g.ui.show(false);
-      if (!r.win) { this.keep = keep0; this.sum = sum0; const k = yield* this.ask(done => g.pages.report(r, this, [['retry', '重打这一幕'], ['quit', '回到菜单']], done)); g.ui.closeSheet(); if (k === 'retry') continue; return; }
-      this.ranks[this.act] = r.rank; this.act++; this.keep = this.hpk; if (this.act < 3) this.saveRun(); yield* this.ask(done => g.pages.report(r, this, [['go', this.act < 3 ? '清点阵地' : '走出掩体']], done, A.end)); if (this.act < 3) { yield* this.rest(); this.saveRun(); } g.ui.closeSheet();
+      if (!r.win) { this.keep = keep0; this.sum = sum0; const help = this.regroup(); this.saveRun(); const k = yield* this.ask(done => g.pages.report(r, this, [['retry', '重打这一幕'], ['quit', '回到菜单']], done, help)); g.ui.closeSheet(); if (k === 'retry') continue; return; }
+      this.ranks[this.act] = r.rank; this.act++; this.keep = this.hpk; this.due = true; if (this.act < 3) this.saveRun(); yield* this.ask(done => g.pages.report(r, this, [['go', this.act < 3 ? '清点阵地' : '走出掩体']], done, A.end)); if (this.act === 3) g.ui.closeSheet();
     }
     this.saveRun(); g.feat('campaign', { diff: this.diff }); const p = g.profile, b = p.best.camp, pts = { 'S+': 5, S: 4, A: 3, B: 2, C: 1 }, avg = Math.round(this.ranks.reduce((a, x) => a + (pts[x] || 1), 0) / 3), rk = ['C', 'C', 'B', 'A', 'S', 'S+'][avg]; if (!b[this.diff] || pts[b[this.diff]] < pts[rk]) b[this.diff] = rk; p.save(); yield* this.ask(done => g.pages.ending(this, rk, done)); g.ui.closeSheet();
   }
+  get down() { return ORDER.filter(id => !(this.keep[id] > 0)); }
   /** Between machines: one improvement, one gun rebuilt. */
-  *rest(o = {}) { const { g } = this, heal = o.heal ?? .5, dead = ORDER.filter(id => !(this.keep[id] > 0)), k = yield* this.ask(done => g.pages.rest({ ups: offer(this.ups), dead, keep: this.keep, title: o.title || '战斗间隙', mode: this }, done)); for (const id of ORDER) if (this.keep[id] > 0) this.keep[id] = Math.min(1, this.keep[id] + heal); if (k.up) this.ups.push(k.up); if (k.post) this.keep[k.post] = o.rebuild ?? .75; if (k.seat) this.seat = k.seat; }
+  *rest(o = {}) { const { g } = this, heal = o.heal ?? .5, k = yield* this.ask(done => g.pages.rest({ ups: offer(this.ups), dead: this.down, n: 1, keep: this.keep, title: o.title || '战斗间隙', mode: this }, done)); for (const id of ORDER) if (this.keep[id] > 0) this.keep[id] = Math.min(1, this.keep[id] + heal); if (k.up) this.ups.push(k.up); for (const id of k.post) this.keep[id] = o.rebuild ?? .75; }
+  /** An act was lost: what still stands is made whole and two more positions come back, so nobody has to fight the same ruin again. Returns the news. */
+  regroup() { if (!this.keep || ORDER.every(id => this.keep[id] === 1)) return ''; const down = this.down, few = down.length <= AID; for (const id of ORDER) if (few || this.keep[id] > 0) this.keep[id] = 1; this.aid = few ? 0 : AID; return few ? (down.length ? '重打时，七处阵地会全部补齐。' : '重打时，七处阵地都会修好。') : '重打前，可以再补建两处阵地。'; }
+  /** Walking away from a battle is losing it: the engineers come all the same. */
+  giveUp() { if (this.live) { this.regroup(); this.saveRun(); } }
+  *relief() { if (!this.down.length) { this.aid = 0; return; } const { g } = this, k = yield* this.ask(done => g.pages.rest({ ups: [], dead: this.down, n: this.aid, keep: this.keep, title: '工兵到了', mode: this }, done)); for (const id of k.post) this.keep[id] = 1; this.aid = 0; this.saveRun(); g.ui.closeSheet(); }
 }
 
 /* ---------- endless ---------- */

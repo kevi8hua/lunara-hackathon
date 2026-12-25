@@ -13,14 +13,14 @@ import { Crew } from './crew.js';
 import { HUD, $ } from './hud.js';
 import { Pages } from './menu.js';
 import * as Modes from './modes.js';
-import { Profile, MEDALS } from './profile.js';
+import { Profile, MEDALS, KEY } from './profile.js';
 import { ORDER } from './posts.js';
-import { clamp, damp, lerp, smooth } from '../shared/core/util.js';
+import { clamp, damp, lerp, smooth, bootFailed } from '../shared/core/util.js';
 
 const V = THREE.Vector3, A = new V(), B = new V(), say = (t, k) => { $('boot-t').textContent = t; window.booting = true; $('boot-b').firstElementChild.style.width = 50 + k * 50 + '%'; }, beat = () => new Promise(r => setTimeout(r, 0));
 
 class Game {
-  constructor() { this.profile = new Profile(); this.mode = null; this.paused = false; this.bot = 0; this.coach = true; this.fresh = []; this.ended = false; this.scene = null; this.ang = .5; this.tilt = .06; this.vt = new V(0, 34, 0); this.vd = 120; this.waveN = 0; this.inBattle = false; }
+  constructor() { const p = this.profile = new Profile(), r = p.run; p.run = Modes.savedRun(r); p.lost = !!r && !p.run; this.mode = null; this.paused = false; this.bot = 0; this.coach = true; this.fresh = []; this.ended = false; this.scene = null; this.ang = .5; this.tilt = .06; this.vt = new V(0, 34, 0); this.vd = 120; this.waveN = 0; this.inBattle = false; }
   async boot(hot = {}) {
     const s = this.profile.set, q = new URLSearchParams(location.search), tier = q.get('q') || (s.q === 'auto' ? guessTier() : s.q); say('校准光学镜', .08); await beat(); const E = this.engine = new Engine($('gl'), { tier, fov: 40, near: .25, far: 3200, soft: 60 }); E.setShadowSpan(62, 320); this.input = new Input($('stage')); if (!this.profile.seen.dev) { this.profile.seen.dev = 1; if (matchMedia('(prefers-reduced-motion: reduce)').matches) { s.calm = true; s.shake = false; s.slow = false; } this.profile.save(); }
     say('搬运弹药', .25); await beat(); const sky = new Sky(E), ps = new Particles(E), sw = new Swarms(E); await beat(); const fx = new FX(E, ps, sw); this.audio = new Audio(); say('架设七门火炮', .45); await beat(); this.wset = { shake: true, slow: true }; const W = this.W = new War({ engine: E, sky, ps, sw, fx, audio: this.audio, set: this.wset }); W.on = (t, d) => this.event(t, d); this.gun = new Gunner(W, this.wset); this.ui = new HUD(this); this.pages = new Pages(this); this.applySettings();
@@ -66,7 +66,7 @@ class Game {
   settle() { this.scene = null; this.gun.cine = null; this.ended = false; this.pc = null; this.ui.reset(); $('lab').className = 'off'; $('stage').classList.remove('inlab'); }
   leave(m) { if (this.mode !== m) return; const again = m.next === 'again'; this.quit(); if (again) this.start(...this.lastRun); }
   quit() { this.mode = null; this.inBattle = false; this.paused = false; this.scene = null; this.gun.cine = null; if (document.pointerLockElement) document.exitPointerLock(); this.ui.closeSheet(); this.ui.cine(false); this.ui.show(false); this.ui.clear(); this.ui.veil(false); $('lab').className = 'off'; $('stage').classList.remove('inlab'); this.audio.stopLoops(); this.audio.music('vigil', 1); this.profile.save(); this.pages.open('title'); }
-  askPause(again) { if (!this.inBattle || !this.mode || (this.paused && !again) || $('modal').innerHTML) return; if (!this.mode.live && !again) return; this.paused = true; this.ui.reset(); if (document.pointerLockElement) document.exitPointerLock(); this.pages.pause(this.mode, k => { this.ui.closeSheet(); if (k === 'quit') this.quit(); else if (k === 'set') this.pages.open('set', 'battle'); else { this.paused = false; this.last = performance.now(); this.lock(); } }); }
+  askPause(again) { if (!this.inBattle || !this.mode || (this.paused && !again) || $('modal').innerHTML) return; if (!this.mode.live && !again) return; this.paused = true; this.ui.reset(); if (document.pointerLockElement) document.exitPointerLock(); this.pages.pause(this.mode, k => { this.ui.closeSheet(); if (k === 'quit') { this.mode.giveUp && this.mode.giveUp(); this.quit(); } else if (k === 'set') this.pages.open('set', 'battle'); else { this.paused = false; this.last = performance.now(); this.lock(); } }); }
   skipped() { return this.tap && !this.paused; }
   lock() { if (this.input.touch || !this.inBattle || this.paused || document.pointerLockElement || $('modal').innerHTML) return; try { const p = $('gl').requestPointerLock(); p && p.catch && p.catch(() => { /* the frame forbids it: edge steering takes over */ }); } catch { /* same */ } }
   /** Full screen and landscape where the browser allows it; the stage turns itself where it does not. */
@@ -84,4 +84,4 @@ class Game {
   record(r, m) { const p = this.profile, n = p.n; if (m.name === '靶场') return; n.time += r.time; n.fights++; if (r.win) n.wins++; for (const k of ['parts', 'cuts', 'perfect', 'downed', 'kills']) n[k] += r[k]; const pt = { '—': 0, C: 1, B: 2, A: 3, S: 4, 'S+': 5 }, o = p.best.act[r.titan]; if (r.win && (!o || pt[o] < pt[r.rank])) p.best.act[r.titan] = r.rank; this.feat(r.win ? 'win' : 'loss', r); p.save(); }
   feat(k, d = {}) { const p = this.profile; for (const m of MEDALS) if (!p.medals[m.id] && m.got(p, k, d)) { p.medals[m.id] = Date.now(); this.fresh.push(m.id); this.ui.note('勋章：' + m.n, 'green'); this.audio.play('awaken', { v: .4, r: 1.3 }); } }
 }
-const game = new Game(); window.GR = { game, THREE, Modes }; const start = d => game.boot(d || {}).catch(e => { console.error(e); const t = $('boot-t'); if (t) t.textContent = /webgl/i.test(String(e)) ? '这台设备打不开 WebGL 2，换个浏览器试试' : '启动失败：' + (e.message || e); }); if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
+const game = new Game(); window.GR = { game, THREE, Modes }; const start = d => game.boot(d || {}).catch(e => bootFailed(e, KEY)); if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});

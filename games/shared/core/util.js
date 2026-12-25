@@ -108,7 +108,26 @@ const mem = {};
 export const store = {
   get(k, def) { try { const s = localStorage.getItem(k); if (s != null) return JSON.parse(s); } catch { /* storage blocked */ } return k in mem ? mem[k] : def; },
   set(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked: kept in memory */ } },
+  drop(k) { delete mem[k]; try { localStorage.removeItem(k); } catch { /* storage blocked */ } },
 };
+
+/* ----- reading a save: a part of the wrong shape falls back to its default, the rest is kept ----- */
+const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
+export const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+export const num = (v, a, b, def = a) => (typeof v === 'number' && v >= a && v <= b ? v : def);
+export const int = (v, a, b, def = a) => (Number.isInteger(v) ? num(v, a, b, def) : def);
+/** A record with exactly the keys of `def`; every value has to be of the same kind as the default. */
+export const like = (def, v) => Object.fromEntries(Object.entries(def).map(([k, d]) => { const x = plain(v) ? v[k] : undefined; return [k, typeof x === typeof d && (typeof d !== 'number' || Number.isFinite(x)) ? x : d]; }));
+/** The entries of a saved table, or the items of a saved list, that pass the test. */
+export const table = (v, ok) => Object.fromEntries(plain(v) ? Object.entries(v).filter(([k, x]) => ok(k, x)) : []);
+export const list = (v, ok) => (Array.isArray(v) ? v.filter(x => ok(x)) : []);
+
+/** Start-up failed: say why, and leave a way out that does not need the game to run. */
+export function bootFailed(e, key) {
+  console.error(e); const t = document.getElementById('boot-t'), bar = document.getElementById('boot-b'), gl = /webgl/i.test(String(e)); if (!t) return; t.textContent = gl ? '这台设备打不开 WebGL 2，换个浏览器试试' : '启动失败：' + (e.message || e); if (gl || !bar) return;
+  bar.id = 'boot-x'; bar.innerHTML = '<button data-a="again">重新载入</button><button data-a="wipe">清空存档再试</button>'; let sure = false;
+  bar.onclick = x => { const b = x.target.closest('button'); if (!b) return; if (b.dataset.a === 'wipe') { if (!sure) { sure = true; b.textContent = '再按一次：进度、勋章和设置全部清空'; return; } store.drop(key); } location.reload(); };
+}
 
 export const isTouch = () => matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 export const $ = s => document.querySelector(s);

@@ -13,14 +13,15 @@ import { Menu } from './menu.js';
 import { Bay } from './bay.js';
 import { Decals } from './decal.js';
 import { paletteOf } from './mechs.js';
-import { Profile, MEDALS } from './profile.js';
+import { Profile, MEDALS, KEY } from './profile.js';
 import { synergies } from './upgrades.js';
 import { autopilot } from './pilot.js';
+import { bootFailed } from '../shared/core/util.js';
 
 const stage = $('stage'), say = (t, k) => { $('boot-t').textContent = t; window.booting = true; $('boot-b').firstElementChild.style.width = 50 + k * 50 + '%'; }, beat = () => new Promise(r => setTimeout(r, 0));
 
 class Game {
-  constructor() { this.profile = new Profile(); this.bot = 0; this.paused = false; this.mode = null; this.last = 0; this.next = null; this.inBattle = false; }
+  constructor() { const p = this.profile = new Profile(), r = p.run; p.run = Modes.savedRun(r); p.lost = !!r && !p.run; this.bot = 0; this.paused = false; this.mode = null; this.last = 0; this.next = null; this.inBattle = false; }
   async boot(hot = {}) {
     const s = this.profile.set, q = new URLSearchParams(location.search), tier = q.get('q') || (s.q === 'auto' ? guessTier() : s.q); say('搭建引擎', .1); await beat(); const E = this.engine = new Engine($('gl'), { tier, fov: 38 }); this.input = new Input(stage); if (!this.profile.seen.dev) { this.profile.seen.dev = true; if (!this.input.touch) this.profile.modules = ['blink', 'repair']; if (matchMedia('(prefers-reduced-motion: reduce)').matches) { s.calm = true; s.shake = false; } this.profile.save(); }
     say('点燃粒子', .3); await beat(); const sky = new Sky(E), ps = new Particles(E), sw = new Swarms(E); await beat(); const fx = new FX(E, ps, sw); this.audio = new Audio(); this.bset = { shake: true, calm: false, zoom: 1 }; say('铺开战场', .5); await beat(); this.B = new Battle({ engine: E, sky, ps, sw, fx, audio: this.audio, settings: this.bset }); this.ui = new HUD(this); this.menu = new Menu(this); this.bay = new Bay(this); this.applySettings();
@@ -59,4 +60,4 @@ class Game {
   event(kind, d = {}) { const p = this.profile, m = d.mode || this.mode; if (!this.inBattle) return; this.count(m); d.taken ??= this.B.stats.taken || 0; const id = m?.o?.load?.mech || p.mech; if (kind === 'sector' || kind === 'sortie' || kind === 'rush' || (kind === 'arena' && d.win)) p.n.wins[id] = (p.n.wins[id] || 0) + 1; if (kind === 'arena' && d.win) p.n.duel[d.foe] = 1; if (kind === 'relic' && !p.relics.includes(d.id)) p.relics.push(d.id); if (kind === 'synergy') d.count = synergies(m.have).length; for (const q of MEDALS) if (!p.medals[q.id] && q.got(p, kind, d)) { p.medals[q.id] = Date.now(); setTimeout(() => { this.ui.toast('勋章 · ' + q.n); this.audio.play('awaken', { v: .4, r: 1.3 }); }, 300); } p.save(); }
 }
 
-const game = new Game(); window.DF = { game, THREE, Modes }; const start = d => game.boot(d || {}).catch(e => { console.error(e); const t = $('boot-t'); if (t) t.textContent = /webgl/i.test(String(e)) ? '这台设备打不开 WebGL 2，换个浏览器试试' : '启动失败：' + (e.message || e); }); if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
+const game = new Game(); window.DF = { game, THREE, Modes }; const start = d => game.boot(d || {}).catch(e => bootFailed(e, KEY)); if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});

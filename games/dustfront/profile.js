@@ -1,20 +1,31 @@
 // What the player keeps between visits: settings, liveries, records, medals, found relics and the run checkpoint.
-import { store } from '../shared/core/util.js';
-import { MECHS } from './mechs.js';
-import { PAINTS } from './mechs.js';
+import { store, like, table, list, num, int, has } from '../shared/core/util.js';
+import { MECHS, PAINTS } from './mechs.js';
 import { BADGES } from './icons.js';
+import { MODULES } from './modules.js';
+import { RELICS } from './upgrades.js';
 
-const KEY = 'dustfront.v1';
+export const KEY = 'dustfront.v1';
 export const DEFAULT = () => ({ v: 1, set: { q: 'auto', master: .8, sfx: .9, music: .5, shake: true, calm: false, zoom: 1, aim: 0, btn: 1, view: 0, nums: true }, diff: 1, mech: 'falcon', modules: ['autoaim', 'repair'], liv: {}, best: {}, run: null, medals: {}, relics: [], altar: null, n: { kills: 0, parry: 0, perfect: 0, rocks: 0, wins: {}, duel: {}, time: 0 }, seen: {} });
 export const LIVERY = () => ({ base: 'factory', a: -1, s: -1, c: -1, g: -1, badge: 'dune', num: '07', wear: .4 });
+export const RANKS = ['C', 'B', 'A', 'S', 'S+'];
+const RANGE = { master: [0, 1], sfx: [0, 1], music: [0, 1], zoom: [.8, 1.3], btn: [.8, 1.3], aim: [0, 3], view: [0, 1] }, known = id => MECHS.some(m => m.id === id);
+/** A saved livery with every part that makes no sense put back to the factory's. */
+export function savedLivery(v) { const d = LIVERY(), l = like(d, v); for (const k of ['a', 's', 'c', 'g']) l[k] = int(l[k], -1, 0xffffff); l.wear = num(l.wear, 0, 1, d.wear); if (!PAINTS.some(p => p.id === l.base)) l.base = d.base; if (!has(BADGES, l.badge)) l.badge = d.badge; if (!/^\d\d$/.test(l.num)) l.num = d.num; return l; }
 
 export class Profile {
-  constructor() { const d = DEFAULT(), s = store.get(KEY, null); Object.assign(this, d); if (s && s.v === 1) for (const k in d) if (s[k] !== undefined) this[k] = d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) ? { ...d[k], ...s[k] } : s[k]; if (!MECHS.some(m => m.id === this.mech)) this.mech = 'falcon'; }
+  /** Reads the save part by part: what cannot be understood falls back to its default, the rest is kept. */
+  constructor() {
+    const d = DEFAULT(), s = store.get(KEY, null); Object.assign(this, d); if (!s || s.v !== 1) return; const set = this.set = like(d.set, s.set); for (const k in RANGE) set[k] = num(set[k], ...RANGE[k], d.set[k]); for (const k of ['aim', 'view']) set[k] = Math.round(set[k]); if (!['auto', 'low', 'mid', 'high'].includes(set.q)) set.q = 'auto';
+    this.diff = int(s.diff, 0, 2, d.diff); if (known(s.mech)) this.mech = s.mech; const M = list(s.modules, k => has(MODULES, k)); if (M.length === 2 && M[0] !== M[1]) this.modules = M; this.liv = table(s.liv, known); for (const k in this.liv) this.liv[k] = savedLivery(this.liv[k]);
+    const b = s.best || {}, r = b.rush, n = s.n || {}, B = this.best; if (int(b.sector, 1, 9, 0)) B.sector = b.sector; if (int(b.abyss, 1, 1e6, 0)) B.abyss = b.abyss; if (r && RANKS.includes(r.rank)) B.rush = { rank: r.rank, pts: num(r.pts, 0, 1e6), time: num(r.time, 0, 1e9), hidden: r.hidden === true };
+    this.medals = table(s.medals, (k, t) => t > 0 && MEDALS.some(m => m.id === k)); this.relics = [...new Set(list(s.relics, k => has(RELICS, k)))]; this.altar = this.relics.includes(s.altar) ? s.altar : null; this.seen = table(s.seen, (k, v) => typeof v === 'boolean'); const wins = (k, v) => known(k) && v > 0; for (const k of ['kills', 'parry', 'perfect', 'rocks', 'time']) this.n[k] = num(n[k], 0, 1e12); this.n.wins = table(n.wins, wins); this.n.duel = table(n.duel, wins); this.run = s.run || null;
+  }
   save() { const o = {}; for (const k in DEFAULT()) o[k] = this[k]; store.set(KEY, o); }
   /** Livery of one machine; every machine keeps its own. */
   livery(id = this.mech) { return this.liv[id] ||= LIVERY(); }
   get mythic() { return !!(this.medals.clear || this.medals.rush); }
-  wipe() { Object.assign(this, DEFAULT()); this.save(); }
+  wipe() { Object.assign(this, DEFAULT(), { lost: false }); this.save(); }
 }
 
 /** got(p, kind, data) decides on an event; prog gives a progress pair for the medal room. */
