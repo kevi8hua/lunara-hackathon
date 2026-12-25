@@ -26,7 +26,7 @@ export class Brain extends Unit {
 
   sense(dt) {
     const B = this.B, m = this.mem; m.sc = (m.sc || 0) - dt; if (m.sc <= 0 || !this.tgt || !this.tgt.alive || this.tgt.has('cloak')) {
-      m.sc = rand(.28, .5); let b = null, s = 1e9; if (this.team === 1) for (const d of B.decoys) if (d.alive) { const q = dist2(d.pos, this.pos) - 16; if (q < s) { s = q; b = d; } }
+      m.sc = rand(.28, .5); let b = null, s = 1e9; for (const d of B.decoys) if (d.alive && d.team !== this.team) { const q = dist2(d.pos, this.pos) - 16; if (q < s) { s = q; b = d; } }
       for (const t of B.T[1 - this.team]) { if (!t.alive || t.phantom || t.has('cloak') || t.untouchable) continue; const q = dist2(t.pos, this.pos) - (t === B.player ? 4 : 0) + (t.structure ? 8 : 0); if (q < s) { s = q; b = t; } } this.tgt = b; this.see = !!b && B.los(this.mid(), b.mid()) && !(B.wx && B.wx.foeR < 1 && !this.boss && dist2(b.pos, this.pos) > Math.max(14, (this.def.range || 30) * B.wx.foeR)); if (b) m.last = b.pos.clone();
     } this.lock = this.tgt; return this.tgt;
   }

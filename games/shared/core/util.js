@@ -74,7 +74,10 @@ export const hex = h => new THREE.Color(h);
 /** HDR colour: a hue multiplied past 1.0 so bloom picks it up. */
 export const glow = (h, k = 2) => { const c = new THREE.Color(h); return c.multiplyScalar(k); };
 
-/** Timed callbacks driven by game time, so pausing or restarting can never fire a stale one. */
+/** Surface a fault without losing the frame that hit it. */
+export const report = e => (globalThis.reportError || console.error)(e);
+
+/** Timed callbacks driven by game time, so pausing or restarting can never fire a stale one. A job that throws is dropped, the rest go on. */
 export class Clock {
   constructor() { this.jobs = []; this.t = 0; }
   after(sec, fn) { const j = { at: this.t + sec, fn, dead: false }; this.jobs.push(j); return j; }
@@ -87,11 +90,13 @@ export class Clock {
     for (let i = 0; i < n; i++) {
       const j = this.jobs[i];
       if (j.dead) continue;
-      if (j.tick) {
-        j.el += dt; const k = clamp01(j.el / j.dur);
-        if (j.tick(k, dt) === false) { j.dead = true; continue; }
-        if (k >= 1) { j.dead = true; j.done && j.done(); }
-      } else if (this.t >= j.at) { j.dead = true; j.fn(); }
+      try {
+        if (j.tick) {
+          j.el += dt; const k = clamp01(j.el / j.dur);
+          if (j.tick(k, dt) === false) { j.dead = true; continue; }
+          if (k >= 1) { j.dead = true; j.done && j.done(); }
+        } else if (this.t >= j.at) { j.dead = true; j.fn(); }
+      } catch (e) { j.dead = true; report(e); }
     }
     if (this.jobs.some(j => j.dead)) this.jobs = this.jobs.filter(j => !j.dead);
   }
