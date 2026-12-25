@@ -90,6 +90,11 @@ const LOOPS = {
   wind: k => { k.n('bandpass', 340, 1.1, .5); k.n('lowpass', 180, .7, .5); },
 };
 
+/** Games add their own recipes, loops and themes here before the first sound plays. */
+export function extend({ sounds = {}, pri = {}, gap = {}, wet = {}, loops = {}, score = {} }) { Object.assign(R, sounds); Object.assign(PRI, pri); Object.assign(GAP, gap); Object.assign(WET, wet); Object.assign(LOOPS, loops); Object.assign(SCORE, score); }
+export { T, N };
+export const min = b => ({ b, c: [b, b + 3, b + 7, b + 10] }), maj = b => ({ b, c: [b, b + 4, b + 7, b + 11] });
+
 export class Audio {
   constructor() { this.ctx = null; this.vol = { master: .8, sfx: .9, music: .5 }; this.last = {}; this.live = []; this.ear = { x: 0, z: 0, r: 70 }; this.want = null; this.mus = null; this.loops = new Set(); this.muted = false; this.miss = new Set(); }
   /** Must run inside a user gesture. Safe to call repeatedly. */
@@ -142,7 +147,6 @@ export class Audio {
     if (h >= 1 && h < 2 && st === 0) this._hit(t, 'k', .28); if (h >= 3) { if (st === 14 && bar % 2) this._hit(t, 's', .14); const L = S.lead[(bar % 4) * 4 + (st >> 2)]; if (st % 4 === 0 && L !== null && L !== undefined) this._note(t, f(L + 24), sp * 5, .055, { cut: 2400, cut1: 900, det: 7, a: .02, wet: .4 }); }
   }
 }
-const min = b => ({ b, c: [b, b + 3, b + 7, b + 10] }), maj = b => ({ b, c: [b, b + 4, b + 7, b + 11] });
 const SCORE = {
   menu: { bpm: 82, root: 73.42, hold: 2, pad: .045, arp: 3, prog: [min(0), maj(-4), maj(3), min(-2)], bass: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0], kick: [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], lead: [] },
   battle: { bpm: 126, root: 82.41, pad: .030, arp: 5, prog: [min(0), min(0), maj(-4), maj(-2)], bass: [1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 2, 0], kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1], lead: [7, null, 3, null, 0, null, null, null, 8, null, 7, null, 5, null, 10, null] },

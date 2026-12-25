@@ -1,0 +1,46 @@
+// Sounds that only exist at Greyrock: the war horn, the great bell, sirens, breeches, falling masonry.
+import { extend, T, N, min, maj } from '../shared/core/audio.js';
+const bell = (f, d, g) => [[.5, 1, .9], [1, .8, .55], [1.19, .62, .34], [1.5, .5, .26], [2, .55, .32], [2.52, .3, .14], [3.01, .26, .12], [4.17, .16, .08]].map(([k, l, a], i) => T(i < 2 ? 'sine' : 'triangle', f * k, f * k * .994, d * l, g * a, 0, .003));
+extend({
+  sounds: {
+    warhorn: [T('sawtooth', 41, 38.5, 5.4, .34, 0, .9), T('sawtooth', 41.4, 38.9, 5.4, .30, 0, .9), T('sawtooth', 61.7, 58, 5.2, .24, .15, 1.0), T('square', 82.4, 77.5, 5.0, .10, .2, 1.1), T('sawtooth', 123.5, 116, 4.6, .10, .4, 1.2), T('sine', 20.6, 19.4, 5.6, .7, 0, .6), N('lowpass', 520, 180, 1.4, 5.2, .30, 0, .9), N('bandpass', 1500, 700, 1.2, 4.4, .07, .4, 1.2)],
+    hornfail: [T('sawtooth', 44, 28, 1.6, .34, 0, .2, 1.03, 14), T('sawtooth', 66, 38, 1.4, .22, .05, .2, 1.07, 22), N('bandpass', 1800, 300, .8, 1.8, .5, .1, .1), N('highpass', 3200, 1600, .7, 1.2, .16, .5, .1)],
+    toll: [...bell(98, 6.5, .52), T('sine', 49, 48.6, 7, .5, 0, .01), N('bandpass', 1200, 500, 1, .14, .5)],
+    clang: [...bell(196, 2.6, .34), N('highpass', 3000, 1800, .8, .08, .6)],
+    titanstep: [T('sine', 40, 15, 1.7, 1.5), N('lowpass', 300, 38, .8, 2.0, 1.2), N('bandpass', 190, 110, 1.2, 1.4, .5, .18, .1), T('triangle', 88, 64, 1.1, .12, .34, .1, 1.43, 60), N('bandpass', 900, 380, .9, 1.1, .16, .28, .06)],
+    groan: [T('sawtooth', 66, 47, 2.6, .12, 0, .5, 1.51, 38), T('triangle', 148, 96, 2.2, .14, .1, .4, 1.41, 90), N('bandpass', 420, 210, 6, 2.4, .5, 0, .5)],
+    siren: [T('sawtooth', 190, 520, 2.4, .12, 0, .5), T('triangle', 191, 522, 2.4, .24, 0, .5), T('sawtooth', 520, 505, 2.0, .11, 2.3, .1), T('triangle', 520, 505, 2.0, .22, 2.3, .1), T('sawtooth', 505, 170, 3.0, .10, 4.2, .1), T('triangle', 505, 170, 3.0, .20, 4.2, .1)],
+    twin: [N('lowpass', 3400, 60, .8, 1.2, 1.25), T('sine', 92, 18, 1.0, 1.4), N('highpass', 2600, 900, .5, .06, .9), T('triangle', 210, 170, .5, .10, .02, .002, 2.76, 420), N('lowpass', 420, 60, .7, 2.2, .5, .12, .1)],
+    howitzer: [N('lowpass', 1700, 45, .9, 1.7, 1.35), T('sine', 66, 14, 1.5, 1.6), N('highpass', 1800, 700, .5, .08, .8), N('lowpass', 300, 44, .7, 3.0, .7, .16, .2)],
+    bigrail: [N('highpass', 2000, 7000, .7, .14, .7), T('sawtooth', 4200, 60, .34, .26), T('sine', 150, 20, .8, 1.3), N('bandpass', 1300, 160, 1, 1.4, .5, .05), T('sine', 2400, 300, .5, .12, .02, .002, 1.5, 700)],
+    whine: [T('sine', 240, 1900, 1.35, .10, 0, .6, 1.005, 24), T('sawtooth', 60, 238, 1.35, .07, 0, .7), N('bandpass', 1200, 7000, 4, 1.35, .10, 0, .9)],
+    breech: [T('triangle', 190, 120, .14, .4, 0, .002, 2.7, 420), N('bandpass', 1500, 500, 2, .10, .5), T('sine', 90, 50, .16, .5), T('triangle', 260, 150, .10, .35, .42, .002, 2.7, 520), N('bandpass', 1100, 400, 2, .12, .5, .42)],
+    shell: [T('triangle', 1500, 1380, .22, .08, 0, .001, 2.76, 1100), T('triangle', 1900, 1750, .16, .06, .12, .001, 2.76, 1100)],
+    whistle: [T('sine', 1750, 520, 1.5, .16, 0, .35, 1.01, 20), N('bandpass', 2300, 700, 5, 1.5, .22, 0, .5)],
+    launch: [N('bandpass', 500, 2200, .8, .9, .7, 0, .05), N('lowpass', 1100, 160, .6, 1.2, .8), T('sine', 90, 38, .7, .8), N('highpass', 3600, 2200, .6, .5, .14, .05, .1)],
+    slam: [N('bandpass', 300, 480, 2, .16, .5, 0, .03), T('sine', 78, 24, .34, 1.2, .13), T('triangle', 150, 118, .7, .32, .13, .002, 2.76, 300), N('lowpass', 1800, 200, .7, .18, .8, .13)],
+    unslam: [T('triangle', 120, 170, .24, .2, 0, .02, 2.76, 200), N('bandpass', 380, 900, 2, .28, .5, 0, .04)],
+    static: [N('highpass', 2400, 5200, .5, .9, .34), N('bandpass', 1100, 1500, 6, .9, .4), T('square', 60, 58, .8, .10), T('square', 1240, 1240, .07, .08, .30), T('square', 1240, 1240, .07, .08, .46), T('square', 1240, 1240, .07, .08, .62)],
+    radio: [N('bandpass', 1800, 2200, 5, .06, .4), T('square', 1050, 1050, .05, .05, .05)],
+    glass: [N('highpass', 5200, 8200, 1, .7, .42), T('triangle', 3400, 3100, .3, .08, 0, .001, 3.1, 1900), T('triangle', 4300, 4000, .3, .07, .10, .001, 2.2, 1500), T('triangle', 2700, 2500, .34, .07, .22, .001, 3.6, 1300), N('bandpass', 3600, 1800, 2, 1.1, .2, .1)],
+    collapse: [N('lowpass', 420, 46, .8, 6.0, 1.2, 0, .3), T('sine', 46, 13, 5.0, 1.2, 0, .2), N('bandpass', 260, 120, 1.4, 4.4, .8, .4, .2), N('bandpass', 900, 300, 1, 1.2, .5, 1.1, .05), N('bandpass', 700, 260, 1, 1.4, .5, 2.4, .05), T('triangle', 120, 60, 3.2, .16, .5, .3, 1.41, 90)],
+    crumble: [N('lowpass', 760, 90, .8, 1.8, .9, 0, .05), T('sine', 62, 22, 1.1, .8), N('bandpass', 1300, 500, 1.2, .9, .35, .15, .04)],
+    toss: [N('bandpass', 420, 1300, 1, .3, .4, 0, .06)],
+    order: [T('triangle', 587, 587, .08, .14), T('triangle', 784, 784, .14, .14, .08)],
+    drum: [T('sine', 70, 26, .7, 1.1), N('lowpass', 500, 90, .7, .4, .6)],
+  },
+  pri: { warhorn: 9, toll: 9, siren: 9, collapse: 9, titanstep: 8, slam: 8, unslam: 7, static: 9, whistle: 6, twin: 7, howitzer: 7, bigrail: 7, launch: 6, breech: 5, shell: 1, crumble: 6, glass: 6, clang: 7, groan: 5, order: 7, radio: 6, whine: 6, hornfail: 9 },
+  gap: { whistle: .16, shell: .05, glass: .2, crumble: .15, groan: .8, clang: .15, launch: .05, static: .6, radio: .3 },
+  wet: { warhorn: .9, toll: .9, titanstep: .6, collapse: .7, siren: .5, howitzer: .55, twin: .4, bigrail: .4, groan: .6, crumble: .5, clang: .6, hornfail: .7, drum: .5 },
+  loops: {
+    brrt: k => { k.o('sawtooth', 58, .34); k.o('square', 116, .12); k.n('bandpass', 1300, .8, .8); k.n('lowpass', 300, .8, .8); },
+    lance: k => { k.o('sawtooth', 110, .16); k.o('sawtooth', 110.7, .16); k.o('sine', 220, .22); k.o('sine', 55, .5); k.n('bandpass', 3200, 2, .16); },
+    hum: k => { k.o('sine', 49, .6); k.o('sine', 73.5, .3); k.n('lowpass', 220, 1, .5); },
+    scream: k => { k.o('sawtooth', 74, .28); k.o('sawtooth', 75.3, .28); k.o('sine', 37, .8); k.n('bandpass', 1500, .7, .7); k.n('highpass', 4000, .7, .14); },
+  },
+  score: {
+    vigil: { bpm: 54, root: 55, hold: 2, pad: .07, arp: 1, dread: true, prog: [min(0), maj(-4), min(-7), maj(-2)], bass: [], kick: [], lead: [] },
+    siege: { bpm: 96, root: 61.74, hold: 1, pad: .042, arp: 3, prog: [min(0), min(0), maj(-4), min(-2)], bass: [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0], kick: [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], lead: [0, null, 3, null, 7, null, null, null, 8, null, 7, null, 3, null, 2, null] },
+    laststand: { bpm: 112, root: 49, hold: 1, pad: .050, arp: 5, prog: [min(0), maj(1), min(0), maj(-4)], bass: [1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0], kick: [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0], lead: [12, null, 11, null, 7, null, 8, null, 3, null, 2, null, 0, null, null, null] },
+  },
+});

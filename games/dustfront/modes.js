@@ -10,18 +10,11 @@ import { Fortress, Flagship, Struct } from './siege.js';
 import { towerModel, pal, SHIPS } from './ships.js';
 import { startHazards, WEATHER, WEATHER_AT } from './hazards.js';
 import { autopilot } from './pilot.js';
+import { Flow, wait, until } from '../shared/core/flow.js';
 import { UPGRADES, SYNERGY, RELICS, ECLIPSE, CRISES, foldMods, synergies, install, offers } from './upgrades.js';
 import { rand, randInt, pick, chance, shuffle, clamp, damp, dist2, yawOf, TAU, smooth } from '../shared/core/util.js';
 
-/* ---------- flow control ----------
-   A mode is a generator that yields conditions. Each frame the condition is polled; its truthy value is sent back in. */
-export class Flow {
-  constructor(gen) { this.gen = gen; this.cond = null; this.val = undefined; this.done = false; this.next(); }
-  next() { for (let i = 0; i < 20 && !this.done; i++) { const n = this.gen.next(this.val); if (n.done) { this.done = true; return; } this.cond = n.value; const r = this.cond(0); if (!r) return; this.val = r; } }
-  update(dt) { if (this.done) return; const r = this.cond(dt); if (r) { this.val = r; this.next(); } }
-}
-export const wait = sec => { let t = sec; return dt => (t -= dt) <= 1e-6; };
-export const until = (fn, max = Infinity) => { let t = 0; return dt => { t += dt; return fn(dt) || (t > max ? 'timeout' : false); }; };
+export { Flow, wait, until };
 
 const live = B => B.T[1].filter(u => u.alive && !u.phantom && !u.structure);
 export const RANKS = ['C', 'B', 'A', 'S', 'S+'];

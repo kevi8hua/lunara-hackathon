@@ -5,9 +5,9 @@ import { patch, G, blit, passMat } from './materials.js';
 import { TAU, rng } from './util.js';
 
 /** Palette slots. Paint schemes only rewrite these colours. */
-export const S = { armor: 0, second: 1, accent: 2, frame: 3, metal: 4, glow: 5, hot: 6, black: 7, warn: 8, sensor: 9 };
+export const S = { armor: 0, second: 1, accent: 2, frame: 3, metal: 4, glow: 5, hot: 6, black: 7, warn: 8, sensor: 9, glassA: 10, glassB: 11, glassC: 12 };
 // roughness, metalness, emissive, edge-wear for each slot
-const SURF = [[.46, .35, 0, 1], [.5, .4, 0, .9], [.42, .3, 0, .8], [.62, .75, 0, .35], [.3, .95, 0, .5], [.3, 0, 1, 0], [.5, .2, .85, 0], [.8, .2, 0, .2], [.55, .2, 0, .8], [.12, .2, 1, 0]];
+const SURF = [[.46, .35, 0, 1], [.5, .4, 0, .9], [.42, .3, 0, .8], [.62, .75, 0, .35], [.3, .95, 0, .5], [.3, 0, 1, 0], [.5, .2, .85, 0], [.8, .2, 0, .2], [.55, .2, 0, .8], [.12, .2, 1, 0], [.25, 0, 1, 0], [.25, 0, 1, 0], [.25, 0, 1, 0]];
 
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(); // scratch
 

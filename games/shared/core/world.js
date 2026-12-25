@@ -34,19 +34,19 @@ export function rockGeo(style, seed) { return facet(ROCKS[style](rng(seed), seed
 
 export class World {
   /** opts: size of the deformable square, radius of the playable circle. */
-  constructor(engine, fx, ps, { size = 220, radius = 88, state = true } = {}) {
-    this.engine = engine; this.fx = fx; this.ps = ps; this.size = size; this.radius = radius; this.n = engine.tier.terrain; this.h = new Float32Array(this.n * this.n); this.half = new Uint16Array(this.n * this.n); this.solids = []; this.group = new THREE.Group(); engine.scene.add(this.group); this.debris = []; this.disposables = []; this.water = null; this.waterY = -99;
+  constructor(engine, fx, ps, { size = 220, radius = 88, state = true, n = engine.tier.terrain, grid = null, he = size / 150 } = {}) {
+    this.engine = engine; this.fx = fx; this.ps = ps; this.size = size; this.radius = radius; this.n = n; this.grid = grid; this.h = new Float32Array(this.n * this.n); this.half = new Uint16Array(this.n * this.n); this.solids = []; this.group = new THREE.Group(); engine.scene.add(this.group); this.debris = []; this.disposables = []; this.water = null; this.waterY = -99;
     const t = this.tex = new THREE.DataTexture(this.half, this.n, this.n, THREE.RedFormat, THREE.HalfFloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.internalFormat = 'R16F'; HM.tex.value = t; HM.info.value.set(0, 0, size * this.n / (this.n - 1), 0); ps.setHeight(t, HM.info.value.z);
     const S = this.sN = engine.tierId === 'low' ? 512 : 1024; this.state = new THREE.WebGLRenderTarget(S, S, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); this.useState = state; this._stampInit(); this.fadeT = 0; this.fadeN = 0;
-    const c = k => ({ value: new THREE.Color(k) }); this.gu = { uState: { value: this.state.texture }, uSize: { value: size }, uHgt: { value: t }, uHS: { value: HM.info.value.z }, uA: c(0x6b5a45), uB: c(0x4a3d30), uC: c(0x3a3230), uGlowC: c(0x2fe0a0), uKind: { value: 0 }, uRough: { value: .95 }, uWetY: { value: -99 }, uAcc: { value: 0 } };
+    const c = k => ({ value: new THREE.Color(k) }); this.gu = { uState: { value: this.state.texture }, uSize: { value: size }, uHgt: { value: t }, uHS: { value: HM.info.value.z }, uA: c(0x6b5a45), uB: c(0x4a3d30), uC: c(0x3a3230), uGlowC: c(0x2fe0a0), uKind: { value: 0 }, uRough: { value: .95 }, uWetY: { value: -99 }, uAcc: { value: 0 }, uHe: { value: he } };
     this._terrain(); this._debrisInit();
   }
 
   /* ----- ground ----- */
   _groundMat(key, inner) {
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .55 });
-    const vert = [['#include <common>', '#include <common>\nuniform sampler2D uHgt; uniform float uHS, uSize; varying vec3 vP;' + (inner ? 'float H(vec2 p){ return texture2D(uHgt, p / uHS + .5).r; }' : '')]];
-    if (inner) vert.push(['#include <beginnormal_vertex>', 'float he = uSize / 150.; vec2 hp = position.xz; vec3 objectNormal = normalize(vec3(H(hp - vec2(he, 0.)) - H(hp + vec2(he, 0.)), 2. * he, H(hp - vec2(0., he)) - H(hp + vec2(0., he))));'], ['#include <begin_vertex>', 'vec3 transformed = vec3(position.x, H(position.xz), position.z); vP = transformed;']); else vert.push(['#include <begin_vertex>', '#include <begin_vertex>\nvP = transformed;']);
+    const vert = [['#include <common>', '#include <common>\nuniform sampler2D uHgt; uniform float uHS, uSize, uHe; varying vec3 vP;' + (inner ? 'float H(vec2 p){ return texture2D(uHgt, p / uHS + .5).r; }' : '')]];
+    if (inner) vert.push(['#include <beginnormal_vertex>', 'float he = uHe; vec2 hp = position.xz; vec3 objectNormal = normalize(vec3(H(hp - vec2(he, 0.)) - H(hp + vec2(he, 0.)), 2. * he, H(hp - vec2(0., he)) - H(hp + vec2(0., he))));'], ['#include <begin_vertex>', 'vec3 transformed = vec3(position.x, H(position.xz), position.z); vP = transformed;']); else vert.push(['#include <begin_vertex>', '#include <begin_vertex>\nvP = transformed;']);
     return patch(m, key, { uniforms: this.gu, vert, frag: [['#include <common>', `#include <common>
       varying vec3 vP; uniform sampler2D uState, uNoise; uniform float uSize, uKind, uRough, uWetY, uTime, uAcc; uniform vec3 uA, uB, uC, uGlowC;
       vec2 hexg(vec2 p){ vec2 s = vec2(1., 1.7320508); vec4 hc = floor(vec4(p, p - vec2(.5, 1.)) / s.xyxy) + .5; vec4 h = vec4(p - hc.xy * s, p - (hc.zw + .5) * s); bool b = dot(h.xy, h.xy) < dot(h.zw, h.zw); vec2 q = abs(b ? h.xy : h.zw), id = b ? hc.xy : hc.zw + .5; return vec2(.5 - max(dot(q, s * .5), q.x), fract(sin(dot(id, vec2(12.9, 78.2))) * 43758.5)); }`],
@@ -60,6 +60,7 @@ export class World {
       else if (uKind < 4.5) { vec2 q = abs(fract(wp / 6. + .5) - .5); float j = smoothstep(.022, .006, .5 - max(q.x, q.y)); float r = length(wp); float ring = smoothstep(.16, .05, abs(r - 14.)) + smoothstep(.16, .05, abs(r - 30.)) + smoothstep(.2, .06, abs(r - 52.)); float an = atan(wp.y, wp.x); ring += smoothstep(.12, .04, abs(fract(an * 1.9099) - .5) * r * .5) * step(14., r) * step(r, 30.); float id = fract(sin(dot(floor(wp / 6. + .5), vec2(12.9, 78.2))) * 43758.5); gc *= (.86 + id * .28) * (1. - j * .55); float wearK = smoothstep(.35, .6, n2.r); gc = mix(gc, vec3(.62, .43, .14), clamp(ring, 0., 1.) * wearK); gR = mix(.62, .34, clamp(ring, 0., 1.)); gEm += vec3(1., .62, .18) * ring * wearK * .06; }
       else if (uKind < 5.5) { float wet = smoothstep(uWetY + 1.1, uWetY + .1, vP.y); gc *= 1. - wet * .5; gR = mix(gR, .22, wet); }
       else if (uKind < 7.5) { vec2 h = hexg(wp * .42); float L = smoothstep(.045, .012, h.x); float pul = pow(.5 + .5 * sin(uTime * 1.2 + h.y * 60. - length(wp) * .16), 9.); gc *= .8 + h.y * .4; gEm += uGlowC * (L * (.10 + .5 * pul) + pul * .05); gR = mix(.5, .25, h.y); nd *= .2; }
+      else if (uKind > 8.5) { vec4 n0 = texture2D(uNoise, wp * .0021 + .1); float plate = texture2D(uNoise, wp * .021 + (n2.rg - .5) * .02).b; float seam = smoothstep(.07, .0, plate) * smoothstep(.62, .35, n1.r); gc *= (.62 + n0.r * .8) * (1. - seam * .5); gc = mix(gc, uC * (.5 + n2.g * .8), smoothstep(.50, .72, n0.g * .6 + n1.g * .5) * .8); float low = smoothstep(.50, .30, n1.r * .65 + n0.r * .35) * smoothstep(.10, .02, slope); gR = mix(.88, .10, low * uAcc); gc *= 1. - low * uAcc * .55; nd *= 1. - low * .85; nd += (n1.rg - .5) * .5 * (1. - low); }
       else { float ck = smoothstep(.07, .0, texture2D(uNoise, wp * .026 + (n2.rg - .5) * .03).b) * smoothstep(.64, .36, n1.r) * smoothstep(.55, .1, slope); gEm += uGlowC * ck * ck * (.55 + .35 * sin(uTime * .9 + n1.r * 18.)); gc *= 1. - ck * .6; }
       float sc = st.r * (.72 + n3.g * .5); gc = mix(gc, vec3(.018, .016, .015), clamp(sc, 0., .92)); gc *= 1. - st.b * .38; gR = mix(gR, .55, st.b * .5); float cb = texture2D(uNoise, wp * .115 + (n2.rg - .5) * .035).b; float ht = st.g * (1.22 - smoothstep(.02, .24, cb) * 1.0 + (n3.g - .5) * .35) + max(0., st.g - .62) * (.5 + n2.g * 1.3); gEm += mix(vec3(1.7, .16, .01), vec3(2.6, 1.15, .25), smoothstep(.5, 1.1, ht)) * smoothstep(.12, .8, ht);
       diffuseColor.rgb = gc;`],
@@ -68,7 +69,7 @@ export class World {
     ['#include <emissivemap_fragment>', 'totalEmissiveRadiance = gEm;']] });
   }
   _terrain() {
-    const n = this.n, S = this.size, g = new THREE.BufferGeometry(), P = new Float32Array(n * n * 3), ix = new Uint32Array((n - 1) * (n - 1) * 6); for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++) { P[k++] = (i / (n - 1) - .5) * S; P[k++] = 0; P[k++] = (j / (n - 1) - .5) * S; } for (let j = 0, k = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; ix[k++] = a; ix[k++] = a + n; ix[k++] = a + 1; ix[k++] = a + 1; ix[k++] = a + n; ix[k++] = a + n + 1; }
+    const n = this.grid?.n || this.n, S = this.size, g = new THREE.BufferGeometry(), P = new Float32Array(n * n * 3), ix = new Uint32Array((n - 1) * (n - 1) * 6), at = this.grid?.at || (t => (t - .5) * S); for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++) { P[k++] = at(i / (n - 1), 0); P[k++] = 0; P[k++] = at(j / (n - 1), 1); } for (let j = 0, k = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; ix[k++] = a; ix[k++] = a + n; ix[k++] = a + 1; ix[k++] = a + 1; ix[k++] = a + n; ix[k++] = a + n + 1; }
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * n * 3).fill(0), 3)); g.setIndex(new THREE.BufferAttribute(ix, 1)); this.ground = new THREE.Mesh(g, this._groundMat('ground-in', true)); this.ground.frustumCulled = false; this.ground.receiveShadow = true; this.engine.scene.add(this.ground); this.farMat = this._groundMat('ground-far', false);
   }
   height(x, z) { const n = this.n, u = clamp((x / this.size + .5) * (n - 1), 0, n - 1.001), v = clamp((z / this.size + .5) * (n - 1), 0, n - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, h = this.h, a = j * n + i; return (h[a] * (1 - f) + h[a + 1] * f) * (1 - g) + (h[a + n] * (1 - f) + h[a + n + 1] * f) * g; }
@@ -80,7 +81,7 @@ export class World {
   /** Build a sector. cfg: see dustfront/sectors.js. */
   load(cfg) {
     this.unload(); this.cfg = cfg; const R = rng(cfg.seed || 1), n = this.n, S = this.size, u = this.gu; const H = cfg.height || (() => 0); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) this.h[j * n + i] = H((i / (n - 1) - .5) * S, (j / (n - 1) - .5) * S); this.h0 = this.h.slice(); this._upload();
-    u.uA.value.set(cfg.ground[0]); u.uB.value.set(cfg.ground[1]); u.uC.value.set(cfg.ground[2]); u.uGlowC.value.set(cfg.groundGlow ?? 0x2fe0a0); u.uKind.value = cfg.kind ?? 0; u.uRough.value = cfg.rough ?? .95; const d = new THREE.Color(cfg.dust ?? cfg.ground[0]); this.ps.dustCol = [d.r * 1.25 + .02, d.g * 1.25 + .02, d.b * 1.25 + .02];
+    u.uA.value.set(cfg.ground[0]); u.uB.value.set(cfg.ground[1]); u.uC.value.set(cfg.ground[2]); u.uGlowC.value.set(cfg.groundGlow ?? 0x2fe0a0); u.uKind.value = cfg.kind ?? 0; u.uRough.value = cfg.rough ?? .95; u.uAcc.value = cfg.wet ?? 0; const d = new THREE.Color(cfg.dust ?? cfg.ground[0]); this.ps.dustCol = [d.r * 1.25 + .02, d.g * 1.25 + .02, d.b * 1.25 + .02];
     const r = this.engine.renderer; r.setRenderTarget(this.state); r.setClearColor(0x000000, 0); r.clear(); r.setRenderTarget(null);
     this._far(cfg, H); this._rockMat(cfg); if (cfg.water !== undefined) this._water(cfg); else this.waterY = -99; u.uWetY.value = this.waterY; if (cfg.place) cfg.place(this, R); this._pebbles(cfg, R); this._commit();
   }
@@ -139,7 +140,7 @@ export class World {
   /** Burn a line between two points. */
   streak(a, b, w, kind = 1, k = .7) { const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz); this.stamp((a.x + b.x) / 2, (a.z + b.z) / 2, w, kind, k, Math.atan2(dx, dz), 1, L / 2); }
   _paint(dt) {
-    const r = this.engine.renderer; this.fadeT += dt; if (this.fadeT > .12) { this.fadeT = 0; this.fadeN++; this.fadeM.uniforms.c.value.set(this.fadeN % 46 === 0 ? 1 / 255 : 0, 2.6 / 255, this.fadeN % 20 === 0 ? 1 / 255 : 0); blit(r, this.fadeM, this.state); }
+    const r = this.engine.renderer; this.fadeT += dt; if (this.fadeT > .12) { this.fadeT = 0; this.fadeN++; this.fadeM.uniforms.c.value.set(this.fadeN % 40 === 0 ? 1 / 255 : 0, 5.4 / 255, this.fadeN % 20 === 0 ? 1 / 255 : 0); blit(r, this.fadeM, this.state); }
     if (this.sq) { this.sg.instanceCount = this.sq; this.sb.clearUpdateRanges(); this.sb.addUpdateRange(0, this.sq * 8); this.sb.needsUpdate = true; r.setRenderTarget(this.state); r.render(this.ss, this.sc); this.sq = 0; } r.setRenderTarget(null);
   }
 
