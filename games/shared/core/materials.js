@@ -33,7 +33,7 @@ C.fog_vertex = `#ifdef USE_FOG
   vFogW = (modelMatrix * fw_).xyz;
 #endif`;
 C.fog_pars_fragment = `#ifdef USE_FOG\nvarying vec3 vFogW;\n${FOG_GLSL}\n#endif`;
-C.fog_fragment = '#ifdef USE_FOG\ngl_FragColor.rgb = applyFog(gl_FragColor.rgb, vFogW);\n#endif';
+C.fog_fragment = '#ifdef USE_FOG\n#ifdef FOG_K\ngl_FragColor.rgb = mix(gl_FragColor.rgb, applyFog(gl_FragColor.rgb, vFogW), fogK);\n#else\ngl_FragColor.rgb = applyFog(gl_FragColor.rgb, vFogW);\n#endif\n#endif';
 // Every rigged model here is rigid-skinned: one bone per vertex, so skip the 4-bone blend.
 C.skinbase_vertex = '#ifdef USE_SKINNING\nmat4 boneMatX = getBoneMatrix(skinIndex.x);\n#endif';
 C.skinnormal_vertex = '#ifdef USE_SKINNING\nobjectNormal = mat3(boneMatX) * objectNormal;\n#endif';

@@ -28,7 +28,7 @@ export class Walker {
     this.pos = new V(); this.yaw = 0; this.hipY = R.hip; this.crouch = 0; this.sway = new V(); this.leanX = 0; this.leanZ = 0; this.aim = 0; this.pitch = 0; this.headYaw = 0; this.headPitch = 0; this.cit = { x: 0, z: 0, vx: 0, vz: 0 }; this.gun = { R: { y: 0, p: -.06, ty: null, tp: 0, kick: 0 }, L: { y: 0, p: -.06, ty: null, tp: 0, kick: 0 } }; this.spinA = 0; this.spinV = 0; this.open = 0; this.openT = 0; this.bell = 0; this.bellV = 0; this.quake = 0;
     this.legs = R.legs.map((l, i) => ({ ...l, i, p: new V(), from: new V(), to: new V(), k: 1, T: 1, lift: 0, planted: true, kneel: 0, hip: new V(), knee3: new V(), ankle: new V(), pitch: 0 })); this.next = 0; this.rest = 0; this.walk = false; this.goal = new V(0, 0, 1e4); this.speed = 1; this.H = () => 0; this.time = 0; this.dead = false; this.fallK = 0;
   }
-  _look(u) { u.pscale.value = .16; u.glowK.value = 1.0; u.wear.value = .5; u.fill.value = .10; u.dustK.value = .5; u.dust.value.setRGB(.22, .19, .18); }
+  _look(u) { u.pscale.value = .16; u.glowK.value = 1.0; u.wear.value = .5; u.fill.value = .10; u.dustK.value = .5; u.dust.value.setRGB(.22, .19, .18); u.fogK.value = .52; }
   dispose() { this.E.scene.remove(this.group); if (this.flags) { this.flags.geometry.dispose(); this.flags.material.dispose(); this.flags.dispose(); } this.sk.dispose(); this.mat.dispose(); for (const p of Object.values(this.parts)) p.mat.dispose(); }
   each(fn) { fn(this.u); for (const p of Object.values(this.parts)) fn(p.u); }
 

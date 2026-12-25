@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>灰岩死守</title>
+<meta name="claude:search" content="灰岩死守是一款网页 3D 阵地防御游戏：七门各不相同的重炮守着一道山脊，对面走来的是背着教堂和钟楼的行走巨像。打碎护盾、拆部位、打断主炮、断它的膝盖，阵地被毁就切到下一处，全灭才算输。有三幕战役、无尽围城、自选战场、靶场和巨像档案。电脑用键鼠，手机横屏触控。">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a262c">
+<link rel="stylesheet" href="./garrison/style.css">
+<script type="importmap">{"imports":{"three":"./shared/vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl" aria-label="战场画面"></canvas>
+  <canvas id="ov" aria-hidden="true"></canvas>
+  <div id="hud" class="off">
+    <div id="lz"><div id="stick"><i></i></div></div>
+    <div id="rz"></div>
+    <div id="boss"></div>
+    <div id="posts" class="ui"></div>
+    <div id="foe"></div>
+    <div id="own"></div>
+    <div id="orders" class="ui"></div>
+    <div id="pad" class="ui"></div>
+    <div id="alert" role="status"></div>
+    <div id="note"></div>
+    <div id="radio"></div>
+    <div id="hint"></div>
+    <div id="tools" class="ui"></div>
+    <div id="lost"><canvas aria-hidden="true"></canvas><div></div></div>
+  </div>
+  <div id="lab" class="off"></div>
+  <div id="card"></div>
+  <div id="veil"></div>
+  <main id="menu" class="ui"></main>
+  <div id="modal" class="ui" role="dialog" aria-modal="true"></div>
+  <div id="toast" role="status"></div>
+  <div id="boot" class="ui"><h1>灰岩死守</h1><p id="boot-t">校准光学镜</p><div id="boot-b"><i></i></div></div>
+  <div id="turn"><b>把手机横过来</b><span>画面已经转好了</span></div>
+</div>
+<noscript>这个游戏需要 JavaScript 和 WebGL 2。</noscript>
+<script type="module" src="./garrison/main.js"></script>
+</body>
+</html>

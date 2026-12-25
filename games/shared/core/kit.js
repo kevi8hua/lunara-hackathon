@@ -112,13 +112,13 @@ export function panelMap(renderer) {
  * uniforms: hit (damage flash), heat (red-hot), tint/tintK (state glow), ghost (stealth 0..1), glowK, wear, dissolve
  */
 export function armorMat(renderer, { skinned = true, instanced = false, extra = {} } = {}) {
-  const u = { panel: { value: panelMap(renderer) }, hit: { value: 0 }, heat: { value: 0 }, tint: { value: new THREE.Color(0, 0, 0) }, tintK: { value: 0 }, ghost: { value: 0 }, fill: { value: .16 }, glowK: { value: 2.2 }, wear: { value: .55 }, dust: { value: new THREE.Color(.36, .3, .24) }, dustK: { value: .35 }, footY: { value: 0 }, pscale: { value: 1 }, cut: { value: new THREE.Vector2(0, 0) }, ...extra };
+  const u = { panel: { value: panelMap(renderer) }, hit: { value: 0 }, heat: { value: 0 }, tint: { value: new THREE.Color(0, 0, 0) }, tintK: { value: 0 }, ghost: { value: 0 }, fill: { value: .16 }, glowK: { value: 2.2 }, wear: { value: .55 }, dust: { value: new THREE.Color(.36, .3, .24) }, dustK: { value: .35 }, footY: { value: 0 }, pscale: { value: 1 }, fogK: { value: 1 }, cut: { value: new THREE.Vector2(0, 0) }, ...extra };
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: 1 }); m.userData.u = u;
   patch(m, `armor${skinned ? 's' : ''}${instanced ? 'i' : ''}`, {
     uniforms: u,
     vert: [['#include <common>', '#include <common>\nattribute vec4 surf; varying vec4 vS; varying vec2 vPU; varying vec3 vWN; varying float vLZ;'], ['#include <begin_vertex>', '#include <begin_vertex>\nvS = surf; vPU = uv; vLZ = position.z;'], ['#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvWN = inverseTransformDirection(transformedNormal, viewMatrix);']],
     frag: [['#include <common>', `#include <common>
-      varying vec4 vS; varying vec2 vPU; varying vec3 vWN; varying float vLZ; uniform vec2 cut; uniform sampler2D panel, uNoise; uniform float hit, heat, tintK, ghost, fill, glowK, wear, uTime, dustK, footY, pscale; uniform vec3 tint, dust;`],
+      varying vec4 vS; varying vec2 vPU; varying vec3 vWN; varying float vLZ; uniform vec2 cut; uniform sampler2D panel, uNoise; uniform float hit, heat, tintK, ghost, fill, glowK, wear, uTime, dustK, footY, pscale, fogK; uniform vec3 tint, dust;\n#define FOG_K`],
     ['#include <color_fragment>', `#include <color_fragment>
       if (cut.x != 0. && (vLZ - cut.y + (texture2D(uNoise, vPU * .7).r - .5) * 5.) * cut.x < 0.) discard; vec4 pn = texture2D(panel, vPU * pscale); float emis = vS.z; float solid = 1. - step(.5, emis); float line = mix(1., smoothstep(.12, .42, pn.r), solid * .8); vec4 gn = texture2D(uNoise, vPU * .55 * pscale);
       float scr = smoothstep(.52, .74, gn.g * .55 + pn.g * .35 + vS.w * .42) * wear * solid; vec3 bare = vec3(.42, .41, .40);
