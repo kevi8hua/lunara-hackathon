@@ -16,7 +16,9 @@ export function guessTier() {
 }
 
 export class Engine {
-  constructor(canvas, { tier, fov = 40, near = .3, far = 900 } = {}) {
+  constructor(canvas, { tier, fov = 40, near = .3, far = 900, soft = 0 } = {}) {
+    // Point lights with a body: `soft` flattens the falloff close in, so a blast beside a rock lights it instead of bleaching it.
+    if (soft) THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace('1.0 / max( pow( lightDistance, decayExponent ), 0.01 )', `1.0 / ( pow( lightDistance, decayExponent ) + ${soft.toFixed(1)} )`);
     this.tierId = TIERS[tier] ? tier : guessTier(); this.tier = TIERS[this.tierId];
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance' });
     r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping;

@@ -112,13 +112,13 @@ export function panelMap(renderer) {
  * uniforms: hit (damage flash), heat (red-hot), tint/tintK (state glow), ghost (stealth 0..1), glowK, wear, dissolve
  */
 export function armorMat(renderer, { skinned = true, instanced = false, extra = {} } = {}) {
-  const u = { panel: { value: panelMap(renderer) }, hit: { value: 0 }, heat: { value: 0 }, tint: { value: new THREE.Color(0, 0, 0) }, tintK: { value: 0 }, ghost: { value: 0 }, fill: { value: .16 }, glowK: { value: 2.2 }, wear: { value: .55 }, dust: { value: new THREE.Color(.36, .3, .24) }, dustK: { value: .35 }, footY: { value: 0 }, pscale: { value: 1 }, fogK: { value: 1 }, cut: { value: new THREE.Vector2(0, 0) }, ...extra };
+  const u = { panel: { value: panelMap(renderer) }, hit: { value: 0 }, heat: { value: 0 }, tint: { value: new THREE.Color(0, 0, 0) }, tintK: { value: 0 }, ghost: { value: 0 }, fill: { value: .16 }, glowK: { value: 2.2 }, wear: { value: .55 }, dust: { value: new THREE.Color(.36, .3, .24) }, dustK: { value: .35 }, footY: { value: 0 }, pscale: { value: 1 }, fogK: { value: 1 }, heatZ: { value: new THREE.Vector2(-9001, -9000) }, cut: { value: new THREE.Vector2(0, 0) }, ...extra };
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: 1 }); m.userData.u = u;
   patch(m, `armor${skinned ? 's' : ''}${instanced ? 'i' : ''}`, {
     uniforms: u,
     vert: [['#include <common>', '#include <common>\nattribute vec4 surf; varying vec4 vS; varying vec2 vPU; varying vec3 vWN; varying float vLZ;'], ['#include <begin_vertex>', '#include <begin_vertex>\nvS = surf; vPU = uv; vLZ = position.z;'], ['#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvWN = inverseTransformDirection(transformedNormal, viewMatrix);']],
     frag: [['#include <common>', `#include <common>
-      varying vec4 vS; varying vec2 vPU; varying vec3 vWN; varying float vLZ; uniform vec2 cut; uniform sampler2D panel, uNoise; uniform float hit, heat, tintK, ghost, fill, glowK, wear, uTime, dustK, footY, pscale, fogK; uniform vec3 tint, dust;\n#define FOG_K`],
+      varying vec4 vS; varying vec2 vPU; varying vec3 vWN; varying float vLZ; uniform vec2 cut, heatZ; uniform sampler2D panel, uNoise; uniform float hit, heat, tintK, ghost, fill, glowK, wear, uTime, dustK, footY, pscale, fogK; uniform vec3 tint, dust;\n#define FOG_K`],
     ['#include <color_fragment>', `#include <color_fragment>
       if (cut.x != 0. && (vLZ - cut.y + (texture2D(uNoise, vPU * .7).r - .5) * 5.) * cut.x < 0.) discard; vec4 pn = texture2D(panel, vPU * pscale); float emis = vS.z; float solid = 1. - step(.5, emis); float line = mix(1., smoothstep(.12, .42, pn.r), solid * .8); vec4 gn = texture2D(uNoise, vPU * .55 * pscale);
       float scr = smoothstep(.52, .74, gn.g * .55 + pn.g * .35 + vS.w * .42) * wear * solid; vec3 bare = vec3(.42, .41, .40);
@@ -128,7 +128,7 @@ export function armorMat(renderer, { skinned = true, instanced = false, extra = 
     ['#include <metalnessmap_fragment>', 'float metalnessFactor = clamp(mix(vS.y, .9, scr) - dk * .3, 0., 1.);'],
     ['#include <normal_fragment_maps>', `vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vPU), s1 = dFdy(vPU); vec3 T = q0 * s1.y - q1 * s0.y, Bt = -q0 * s1.x + q1 * s0.x; float il = inversesqrt(max(max(dot(T, T), dot(Bt, Bt)), 1e-12)); vec2 nd = (pn.ba - .5) * 2.6 * solid; normal = normalize(normal + (T * nd.x + Bt * nd.y) * il);`],
     ['#include <emissivemap_fragment>', `totalEmissiveRadiance = diffuseColor.rgb * step(.5, emis) * emis * glowK; vec3 Vd = normalize(vViewPosition); float rim = pow(1. - abs(dot(normal, Vd)), 2.6);
-      totalEmissiveRadiance += diffuseColor.rgb * fill * (.7 + .5 * vWN.y) * solid + (uFogSun * .55 + .06) * rim * fill * 1.6 + tint * tintK * (rim * 1.6 + .10) + vec3(1., .95, .88) * hit * (.14 + rim * 1.1) + vec3(1.7, .36, .05) * heat * (.05 + rim * .55 + smoothstep(.42, .80, gn.g) * 1.15);`],
+      totalEmissiveRadiance += diffuseColor.rgb * fill * (.7 + .5 * vWN.y) * solid + (uFogSun * .55 + .06) * rim * fill * 1.6 + tint * tintK * (rim * 1.6 + .10) + vec3(1., .95, .88) * hit * (.14 + rim * 1.1) + vec3(1.7, .36, .05) * heat * smoothstep(heatZ.x, heatZ.y, vLZ) * (.05 + rim * .55 + smoothstep(.42, .80, gn.g) * 1.15);`],
     ['#include <opaque_fragment>', `if (ghost > 0.) { float sc = fract(vFogW.y * 5. - uTime * 1.2); float gr = texture2D(uNoise, gl_FragCoord.xy / 512.).a; if (gr < ghost * (.86 - rim * .9)) discard; outgoingLight = mix(outgoingLight, tint * (rim * 1.8 + .12 + .25 * step(.86, sc)), ghost); }
       #include <opaque_fragment>`]],
   }); return m;

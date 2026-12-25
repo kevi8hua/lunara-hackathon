@@ -15,9 +15,9 @@ const V = THREE.Vector3, UP = new V(0, 1, 0), T1 = new V(), T2 = new V(), D = ne
 export const baseMods = () => ({ hp: 1, men: 0, reload: 1, slew: 1, dmg: 1, shield: 1, part: 1, core: 1, heat: 1, heavy: 1, cool: 1, hyd: 1, armor: .85, warn: 0, locks: 0, cp: 1, cpMax: 10, kneel: 1, ghost: false, crew: 1, splash: 1, free: 0 });
 /** Difficulty. crew: damage of the guns you are not sitting in. */
 export const DIFFS = {
-  recruit: { n: '新兵', d: '来袭伤害减半，巨像走得慢', taken: .62, crewTaken: .58, crew: .24, dmg: 1, pace: .82, esc: .75, escHp: 1, escSp: 1, hp: .88, shield: .88, speed: .88, focus: 1.1, k: .7 },
-  regular: { n: '标准', d: '按设计的强度作战', taken: .78, crewTaken: .66, crew: .20, dmg: 1, pace: 1, esc: 1, escHp: 1, escSp: 1, hp: 1, shield: 1, speed: 1, focus: 1.4, k: 1 },
-  veteran: { n: '老兵', d: '装甲更厚，步伐更快，闸门要掐准时机', taken: .95, crewTaken: .78, crew: .19, dmg: 1.04, pace: 1.13, esc: 1.2, escHp: 1.15, escSp: 1.08, hp: 1.12, shield: 1.12, speed: 1.06, focus: 1.6, k: 1.5 },
+  recruit: { n: '新兵', d: '来袭伤害低两成，闸门时机更宽', win: .6, taken: .62, crewTaken: .58, crew: .24, dmg: 1, pace: .82, esc: .75, escHp: 1, escSp: 1, hp: .88, shield: .88, speed: .88, focus: 1.1, k: .7 },
+  regular: { n: '标准', d: '按设计的强度作战', win: .42, taken: .78, crewTaken: .66, crew: .20, dmg: 1, pace: 1, esc: 1, escHp: 1, escSp: 1, hp: 1, shield: 1, speed: 1, focus: 1.4, k: 1 },
+  veteran: { n: '老兵', d: '装甲更厚，步伐更快，闸门时机更窄', win: .3, taken: .95, crewTaken: .78, crew: .19, dmg: 1.04, pace: 1.13, esc: 1.2, escHp: 1.15, escSp: 1.08, hp: 1.12, shield: 1.12, speed: 1.06, focus: 1.6, k: 1.5 },
 };
 export const ORDERS = {
   repair: { n: '工兵抢修', c: 3, d: '当前阵地恢复 45%，其余阵地恢复 18%' }, smoke: { n: '烟幕', c: 2, d: '9 秒内敌方弹着点偏离，受伤 −40%' }, focus: { n: '集中炮火', c: 2, d: '10 秒内友军炮组专打你瞄准的部位，射速加快' }, barrage: { n: '炮击支援', c: 4, d: '后方重炮向准星落点倾泻 14 发' }, flare: { n: '照明弹', c: 1, d: '照亮山谷 30 秒，全员伤害 +25%', dark: true },

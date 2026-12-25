@@ -47,7 +47,7 @@ export class Field extends World {
     for (let i = 0; i < 110 * lo; i++) { const z = R.range(-300, 280), x = R.range(-1, 1) * lerp(150, 120, (z + 300) / 580), s = R.range(1.4, 5.5); if (Math.abs(x) < 16 && s > 2.4) continue; this.put(R() < .5 ? 'bA' : 'bB', x, z, { r: s, h: s * R.range(.5, .95), rot: R() * TAU, sink: s * .4, hp: 60 * s, cr: .7 }); }
     for (let i = 0; i < 26; i++) { const sd = i % 2 ? 1 : -1, z = R.range(-330, 110), x = sd * R.range(96, 160), s = R.range(9, 19); this.put('slab', x, z, { r: s, h: s * R.range(.7, 1.6), rot: R() * TAU, sink: 2, hp: 1400, cr: .8 }); }
     for (let i = 0; i < 22; i++) { const sd = i % 2 ? 1 : -1, z = R.range(-300, 240), x = sd * R.range(60, 170), s = R.range(3, 7); this.put('spur', x, z, { r: s, h: s * R.range(1.6, 3), rot: R() * TAU, sink: 1, hp: 500 }); }
-    this.junk(R);
+    this.junk(R); if (this.engine.tierId === 'low') for (const k of Object.values(this.kinds)) k.m.castShadow = false; // on phones only the machine and the guns throw shadows
   }
   /** Burnt-out vehicles, tank traps and wire: the last attack that failed here. */
   junk(R) {
