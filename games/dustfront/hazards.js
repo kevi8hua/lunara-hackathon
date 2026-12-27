@@ -127,6 +127,6 @@ export function weather(B, id) {
 
 /** Start the sector's hazard and optional weather. */
 export function startHazards(B, { rate = 1, dmg = 1, wx = null, hazard = true } = {}) {
-  const w = wx ? weather(B, wx) : null, h = hazard ? HAZ[B.sector.hazard](B, { rate, dmg }) : null; B.haz = { h, w, pause: false, update(dt) { if (this.pause) return; h && h.update(dt); w && w.update(dt); }, stop() { h && h.stop && h.stop(); w && w.stop(); } }; return B.haz;
+  const w = wx ? weather(B, wx) : null, h = hazard ? HAZ[B.sector.hazard](B, { rate, dmg }) : null; B.haz = { h, w, pause: false, update(dt) { w && w.update(dt); /* rain does not stop for a duel */ if (!this.pause) h && h.update(dt); }, stop() { h && h.stop && h.stop(); w && w.stop(); } }; return B.haz;
 }
 void lerp; void clamp; void yawOf;

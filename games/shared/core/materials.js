@@ -64,6 +64,11 @@ export function fxMat({ vert, frag, uniforms = {}, side = THREE.DoubleSide, dept
   });
 }
 
+/* Pictures the graphics card draws once and only reads afterwards. A lost graphics context takes them along, so each is kept as a recipe and drawn again in the same order. */
+const recipes = [];
+export function once(draw) { recipes.push(draw); draw(); }
+export const redraw = () => { for (const f of recipes) f(); };
+
 const FSQ_VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 let fsq;
 /** Draw a full-screen quad with `mat` into `target`. */
@@ -90,7 +95,7 @@ export function makeNoise(renderer, size = 512) {
     wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
     generateMipmaps: true, depthBuffer: false, anisotropy: 4,
   });
-  const m = passMat(/* glsl */`
+  once(() => { const m = passMat(/* glsl */`
     vec2 h2(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
     float gn(vec2 p, float per){ vec2 i = floor(p), f = fract(p), u = f*f*f*(f*(f*6.-15.)+10.);
       #define GR(o) dot(h2(mod(i + o, per)) * 2. - 1., f - o)
@@ -104,8 +109,7 @@ export function makeNoise(renderer, size = 512) {
       float r = fbm(vUv * 5., 5.) * 1.15 + .5, g = ridge(vUv * 6. + .5, 6.) * .95, b = cell(vUv * 9., 9.);
       float a = h2(floor(vUv * ${size}.)).x;
       gl_FragColor = vec4(clamp(r, 0., 1.), clamp(g, 0., 1.), clamp(b * 1.4, 0., 1.), a);
-    }`, {});
-  blit(renderer, m, rt); renderer.setRenderTarget(null); m.dispose();
+    }`, {}); blit(renderer, m, rt); renderer.setRenderTarget(null); m.dispose(); });
   G.uNoise.value = rt.texture;
   return rt.texture;
 }

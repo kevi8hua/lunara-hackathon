@@ -1,6 +1,6 @@
 // Renderer, HDR post chain (bloom, grading, lensing, cuts), light pool, quality tiers and frame pacing.
 import * as THREE from 'three';
-import { G, blit, passMat, makeNoise } from './materials.js';
+import { G, blit, passMat, makeNoise, redraw } from './materials.js';
 import { clamp, damp, isTouch } from './util.js';
 
 export const TIERS = {
@@ -31,6 +31,8 @@ export class Engine {
     this.fx = { flash: 0, flashCol: new THREE.Color(1, 1, 1), ca: 0, radial: 0, radialC: new THREE.Vector2(.5, .5), sat: 1, satBase: 1, invert: 0, exposure: 1, exposureBase: 1, vignette: .32, bloom: 1, tint: new THREE.Color(1, 1, 1), lift: new THREE.Color(0, 0, 0), contrast: 1.06, dark: 0, danger: 0 };
     this.shocks = []; this.cut = { on: 0, x: .5, y: .5, a: 0, w: 0 }; this.hole = null;
     this._mats(); this._sun(); this._pool();
+    // A phone can take the graphics memory away at any time. Nothing is drawn until it comes back; then the pictures that were made only once are made again. three.js heard the event first and has already set itself up anew.
+    this.lost = false; this.onLost = null; canvas.addEventListener('webglcontextlost', () => { this.lost = true; this.onLost && this.onLost(true); }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; redraw(); this.onLost && this.onLost(false); });
     this._acc = 0; this._n = 0; this._cool = 0; this.fps = 60; this.auto = true;
   }
 
@@ -152,7 +154,7 @@ export class Engine {
   }
 
   render() {
-    const r = this.renderer, u = this.final.uniforms, f = this.fx; r.info.reset();
+    if (this.lost) return; const r = this.renderer, u = this.final.uniforms, f = this.fx; r.info.reset();
     r.setRenderTarget(this.rt); r.setClearColor(G.uFogCol.value, 1); r.clear(); r.render(this.scene, this.camera);
     let src = this.rt; const n = this.mips.length;
     for (let i = 0; i < n; i++) { const m = this.down.uniforms; m.t.value = src.texture; m.px.value.set(1 / src.width, 1 / src.height); m.first.value = i === 0 ? 1 : 0; blit(r, this.down, this.mips[i]); src = this.mips[i]; }
@@ -167,7 +169,7 @@ export class Engine {
 
   /** Dynamic resolution: trade pixels for frame rate, slowly and in coarse steps. */
   pace(ms) {
-    this._acc += ms; this._n++; this._cool -= ms / 1000;
+    if (this.lost) return; this._acc += ms; this._n++; this._cool -= ms / 1000;
     if (this._n < 45) return; const avg = this._acc / this._n; this.fps = 1000 / avg; this._acc = this._n = 0;
     if (!this.auto || this._cool > 0) return;
     let s = this.scale; if (avg > 21) s -= avg > 30 ? .18 : .1; else if (avg < 15.5) s += .06;

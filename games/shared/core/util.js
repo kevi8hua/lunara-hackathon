@@ -106,8 +106,10 @@ export class Clock {
 /** localStorage that never throws; falls back to memory inside locked-down frames. */
 const mem = {};
 export const store = {
+  text(k) { try { return localStorage.getItem(k); } catch { return null; /* storage blocked */ } },
   get(k, def) { try { const s = localStorage.getItem(k); if (s != null) return JSON.parse(s); } catch { /* storage blocked */ } return k in mem ? mem[k] : def; },
-  set(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked: kept in memory */ } },
+  /** True when it really reached the browser's storage; otherwise it lives in memory until the page is closed. */
+  set(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
   drop(k) { delete mem[k]; try { localStorage.removeItem(k); } catch { /* storage blocked */ } },
 };
 
@@ -122,11 +124,35 @@ export const like = (def, v) => Object.fromEntries(Object.entries(def).map(([k, 
 export const table = (v, ok) => Object.fromEntries(plain(v) ? Object.entries(v).filter(([k, x]) => ok(k, x)) : []);
 export const list = (v, ok) => (Array.isArray(v) ? v.filter(x => ok(x)) : []);
 
+/* ----- one save, several open pages of the same game ----- */
+const twin = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b), at = (o, k) => (plain(o) && has(o, k) ? o[k] : undefined);
+/** What this page changed since `base`, worked into what another page has stored meanwhile. A value that both changed goes to `settle(path, base, mine, theirs)`; when that gives undefined, tables are merged entry by entry and anything else stays as this page has it. */
+export function merge3(base, mine, theirs, settle, path = '') {
+  if (twin(mine, base)) return theirs; if (twin(theirs, base) || twin(mine, theirs)) return mine; const q = settle(path, base, mine, theirs); if (q !== undefined) return q; if (!plain(mine) || !plain(theirs)) return mine;
+  return Object.fromEntries([...new Set([...Object.keys(theirs), ...Object.keys(mine)])].map(k => [k, merge3(at(base, k), at(mine, k), at(theirs, k), settle, path + '/' + k)]).filter(e => e[1] !== undefined));
+}
+/** Reads and writes one save so that pages open side by side do not wipe out each other's progress. `fresh` makes the record of a new player, `fits` tells whether a stored record can be understood. */
+export class Keep {
+  constructor(key, fresh, settle, fits = () => true) { Object.assign(this, { key, fresh, settle, fits, text: null, ok: true, onFail: null }); }
+  /** Writes the same text back at once: a browser may hand out old entries and still take no new ones. A first visit finds out with its first save. */
+  read() { this.text = store.text(this.key); if (this.text !== null) try { localStorage.setItem(this.key, this.text); } catch { this.ok = false; } return store.get(this.key, null); }
+  /** This page's record with whatever another page has stored since the last look; `mine` itself when there is nothing new. */
+  join(mine) { const t = store.text(this.key); if (t === null || t === this.text) return mine; let r = mine; try { const o = JSON.parse(t); if (plain(o) && this.fits(o)) r = merge3(this.text === null ? this.fresh() : JSON.parse(this.text), mine, o, this.settle); } catch { /* unreadable: this page's record stands */ } this.text = t; return r; }
+  write(o) { const was = this.ok; this.ok = store.set(this.key, o); if (this.ok) this.text = store.text(this.key); else if (was && this.onFail) this.onFail(); return this.ok; }
+}
+/** Rules both games share for values that two pages changed at once: counters add up, a medal keeps its first date, a finished run gives way to a running one. */
+export const settle = (p, b, m, t) => { const N = typeof m === 'number' && typeof t === 'number'; if (N && p.startsWith('/n/')) return Math.max(0, m + t - (typeof b === 'number' ? b : 0)); if (N && p.startsWith('/medals/')) return Math.min(m, t); if (p === '/run') return m ?? t; };
+
 /** Start-up failed: say why, and leave a way out that does not need the game to run. */
 export function bootFailed(e, key) {
   console.error(e); const t = document.getElementById('boot-t'), bar = document.getElementById('boot-b'), gl = /webgl/i.test(String(e)); if (!t) return; t.textContent = gl ? '这台设备打不开 WebGL 2，换个浏览器试试' : '启动失败：' + (e.message || e); if (gl || !bar) return;
   bar.id = 'boot-x'; bar.innerHTML = '<button data-a="again">重新载入</button><button data-a="wipe">清空存档再试</button>'; let sure = false;
   bar.onclick = x => { const b = x.target.closest('button'); if (!b) return; if (b.dataset.a === 'wipe') { if (!sure) { sure = true; b.textContent = '再按一次：进度、勋章和设置全部清空'; return; } store.drop(key); } location.reload(); };
+}
+
+/** The system has taken the graphics memory away, or given it back: a cover over the stage says so and offers a way out. */
+export function noPicture(on, note) {
+  const old = document.getElementById('nopic'); if (old) old.remove(); if (!on) return; const e = el('div', '', `<b>画面中断了</b><p>系统暂时收回了显示内存，还回来就能接着玩。${note}</p><button class="btn">重新载入</button>`); e.id = 'nopic'; e.lastElementChild.onclick = () => location.reload(); document.getElementById('stage').append(e);
 }
 
 export const isTouch = () => matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;

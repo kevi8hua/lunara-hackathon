@@ -96,16 +96,19 @@ export { T, N };
 export const min = b => ({ b, c: [b, b + 3, b + 7, b + 10] }), maj = b => ({ b, c: [b, b + 4, b + 7, b + 11] });
 
 export class Audio {
-  constructor() { this.ctx = null; this.vol = { master: .8, sfx: .9, music: .5 }; this.last = {}; this.live = []; this.ear = { x: 0, z: 0, r: 70 }; this.want = null; this.mus = null; this.loops = new Set(); this.muted = false; this.miss = new Set(); }
+  constructor() { this.ctx = null; this.vol = { master: .8, sfx: .9, music: .5 }; this.last = {}; this.live = []; this.ear = { x: 0, z: 0, r: 70 }; this.want = null; this.mus = null; this.loops = new Set(); this.muted = false; this.miss = new Set();
+    // Out of sight means out of earshot: another app gets the loudspeaker while this page is hidden.
+    document.addEventListener('visibilitychange', () => this._hush()); addEventListener('pagehide', () => this._hush(true)); addEventListener('pageshow', () => this._hush()); }
+  _hush(off = document.hidden) { const c = this.ctx; if (!c || c.state === 'closed') return; if (off) c.suspend().catch(() => { /* already silent */ }); else if (c.state !== 'running') c.resume().catch(() => { /* waits for the next tap */ }); }
   /** Must run inside a user gesture. Safe to call repeatedly. */
   unlock() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => { this.blocked = true; }); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running') this._hush(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return; let c; try { c = this.ctx = new C({ latencyHint: 'interactive' }); } catch { this.ctx = null; return; }
     const g = v => { const n = c.createGain(); n.gain.value = v; return n; }; this.master = g(this.vol.master); const lim = c.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 8; lim.ratio.value = 14; lim.attack.value = .002; lim.release.value = .16; this.master.connect(lim).connect(c.destination);
     this.sfx = g(this.vol.sfx); this.sfx.connect(this.master); this.mbus = g(this.vol.music); this.mbus.connect(this.master); this.duck = g(1); this.duck.connect(this.mbus);
     const n = this.nbuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const len = Math.round(c.sampleRate * 1.9), ir = c.createBuffer(2, len, c.sampleRate); for (let k = 0; k < 2; k++) { const e = ir.getChannelData(k); let lp = 0; for (let i = 0; i < len; i++) { const f = i / len; lp += ((Math.random() * 2 - 1) - lp) * (.5 - f * .42); e[i] = lp * Math.pow(1 - f, 2.8) * (i < 900 ? i / 900 : 1); } } this.rev = c.createConvolver(); this.rev.buffer = ir; const rg = g(1.1); this.rev.connect(rg).connect(this.sfx); this.mrev = c.createConvolver(); this.mrev.buffer = ir; this.mrev.connect(g(.7)).connect(this.duck);
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => { this.blocked = true; }); if (this.want) { const [a, b] = this.want; this.want = null; this.music(a, b); }
+    if (this.ctx.state !== 'running') this._hush(); if (this.want) { const [a, b] = this.want; this.want = null; this.music(a, b); }
   }
   volume(k, v) { this.vol[k] = v; if (!this.ctx) return; const n = { master: this.master, sfx: this.sfx, music: this.mbus }[k]; n.gain.setTargetAtTime(this.muted && k === 'master' ? 0 : v, this.ctx.currentTime, .05); }
   mute(on) { this.muted = on; this.volume('master', this.vol.master); }

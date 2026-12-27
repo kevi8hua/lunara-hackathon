@@ -1,6 +1,6 @@
 // GPU particles. The CPU writes a particle once; its whole flight is solved in the vertex shader.
 import * as THREE from 'three';
-import { fxMat, blit, passMat, G } from './materials.js';
+import { fxMat, blit, passMat, once, G } from './materials.js';
 import { TAU, rand, clamp } from './util.js';
 
 /** Atlas cells (4x4). */
@@ -8,7 +8,7 @@ export const P = { dot: 0, streak: 1, smokeA: 2, smokeB: 3, ring: 4, shard: 5, e
 
 function makeAtlas(renderer) {
   const rt = new THREE.WebGLRenderTarget(1024, 1024, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false });
-  const m = passMat(/* glsl */`uniform sampler2D n;
+  once(() => { const m = passMat(/* glsl */`uniform sampler2D n;
     float N(vec2 p){ return texture2D(n, p).r; }
     float seg(vec2 p, vec2 a, vec2 b){ vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0., 1.)); }
     vec3 puff(vec2 p, float s, float rough){ float r = length(p); float f = N(p * .16 + s) * .62 + N(p * .42 + s * 1.7) * .38; float body = 1. - r * 1.12 + (f - .5) * rough; float a = smoothstep(0., .42, body);
@@ -31,8 +31,7 @@ function makeAtlas(renderer) {
       else if (id < 13.5) { vec2 q = vec2(abs(p.x), p.y); float w = length((q - vec2(.42, .22)) * vec2(1., 1.15) * mat2(.8, -.6, .6, .8)) ; float w2 = length((q - vec2(.30, -.30)) * vec2(1.25, 1.)); o.x = max(smoothstep(.42, .36, w), smoothstep(.27, .22, w2)) * (.45 + .55 * smoothstep(.1, .4, w)) + smoothstep(.06, .02, seg(p, vec2(0, .3), vec2(0, -.35))); }
       else if (id < 14.5) { o.x = step(max(abs(p.x), abs(p.y) * 1.6), .7); o.y = .55 + .45 * p.y; }
       else { float f = N(p * vec2(.10, .3) + .2) * .6 + N(p * vec2(.3, .6)) * .4; o.x = smoothstep(.35, .85, f + .32 - r * .72) * .85; o.z = f; }
-      gl_FragColor = vec4(clamp(o, 0., 1.) * vec3(ed, 1., 1.), 1.); }`, { n: G.uNoise });
-  blit(renderer, m, rt); renderer.setRenderTarget(null); m.dispose();
+      gl_FragColor = vec4(clamp(o, 0., 1.) * vec3(ed, 1., 1.), 1.); }`, { n: G.uNoise }); blit(renderer, m, rt); renderer.setRenderTarget(null); m.dispose(); });
   return rt.texture;
 }
 

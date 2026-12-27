@@ -41,7 +41,7 @@ export class War {
   }
   /** Put another machine on the same ground (archive). */
   swapTitan(id, o = {}) { const p = this.titan ? this.titan.pos.clone() : new V(0, 0, 60); if (this.titan) this.titan.dispose(); this.shots.clear(); this.escorts.clear(); this.fires = this.fires.filter(f => f.site); this.titan = new Titan(this, id, o); this.titan.w.each(u => { u.glowK.value = HOURS[this.hour].glow; }); this.titan.place(p.x, p.z, 0); return this.titan; }
-  reset() { this.clock.clear(); this.shots.clear(); this.escorts.clear(); for (const p of this.posts) p.silence(); if (this.titan) { this.titan.dispose(); this.titan = null; } this.fx.clear(); this.sw.clear(); this.ps.clear(); this.props.clear && this.props.clear(); this.audio.stopLoops(); this.fires = []; this.drains = []; this.stats = newStats(); this._zero(); this.me = null; this.E.fx.danger = 0; }
+  reset() { this.clock.clear(); this.shots.clear(); this.escorts.clear(); for (const p of this.posts) p.silence(); if (this.titan) { this.titan.dispose(); this.titan = null; } this.fx.clear(); this.sw.clear(); this.ps.clear(); this.props.clear && this.props.clear(); this.audio.stopLoops(); this.fires = []; this.drains = []; this.stats = newStats(); this._zero(); this.me = null; this.E.fx.danger = 0; this.emit('reset'); }
   dispose() { this.reset(); for (const p of this.posts) p.dispose(); this.posts = []; }
   _lamps() { this.lampL = [this.E.holdLight(0xcfe0ff, 5200, 210), this.E.holdLight(0xcfe0ff, 3600, 190)].filter(Boolean); }
 

@@ -1,6 +1,6 @@
 // Procedural sky dome plus the reflection environment derived from it.
 import * as THREE from 'three';
-import { G, FOG_GLSL } from './materials.js';
+import { G, FOG_GLSL, once } from './materials.js';
 
 const FRAG = /* glsl */`
 uniform vec3 top, mid, hor, sunCol, cloudCol, cloudLit, auroraA, auroraB, planetCol; uniform vec4 planet; uniform vec4 sunP; uniform vec4 cl; uniform float stars, aurora, grid, uTime, storm;
@@ -35,7 +35,7 @@ export class Sky {
     const C = h => ({ value: new THREE.Color(h) });
     this.u = { top: C(0), mid: C(0), hor: C(0), sunCol: C(0xffffff), cloudCol: C(0), cloudLit: C(0), auroraA: C(0x22ff99), auroraB: C(0xff3377), planetCol: C(0xffffff), planet: { value: new THREE.Vector4(0, 0, 0, 0) }, sunP: { value: new THREE.Vector4(300, .4, .9995, 6) }, cl: { value: new THREE.Vector4(0, .4, 1, 1) }, stars: { value: 0 }, aurora: { value: 0 }, grid: { value: 0 }, storm: { value: 0 } };
     this.mat = new THREE.ShaderMaterial({ uniforms: { ...G, ...this.u }, vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }', fragmentShader: FRAG, side: THREE.BackSide, depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth });
-    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = -100; engine.scene.add(this.mesh);
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = -100; engine.scene.add(this.mesh); this.cfg = null; this.sunAt = new THREE.Vector3(); once(() => { if (!this.cfg) return; const d = G.uSunDir.value, now = d.clone(); d.copy(this.sunAt); this.bake(this.cfg); d.copy(now); /* the hangar turns the sun after the reflections were made */ });
   }
   /** cfg colours are hex; see sector data for examples. */
   set(c) {
@@ -44,7 +44,7 @@ export class Sky {
     u.cloudCol.value.set(c.cloud ?? c.mid); u.cloudLit.value.set(c.cloudLit ?? c.hor); u.cl.value.set(c.clouds ?? 0, c.cloudSoft ?? .4, c.cloudSpeed ?? 1, c.cloudOp ?? 1);
     u.stars.value = c.stars ?? 0; u.aurora.value = c.aurora ?? 0; u.auroraA.value.set(c.auroraA ?? 0x22ff99); u.auroraB.value.set(c.auroraB ?? 0xff3377); u.grid.value = c.grid ?? 0; u.storm.value = c.storm ?? 0;
     if (c.planet) { u.planet.value.set(...c.planet); u.planetCol.value.set(c.planetCol ?? 0xffffff); } else u.planet.value.w = 0;
-    this.bake(c);
+    this.cfg = c; this.sunAt.copy(G.uSunDir.value); this.bake(c);
   }
   /** Render the sky plus a few soft panels into a filtered cube so metal has something to reflect. */
   bake(c) {

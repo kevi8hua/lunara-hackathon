@@ -38,13 +38,15 @@ class Mode {
 /* ---------- campaign ---------- */
 /** Positions the engineers bring back after a lost act. */
 const AID = 2;
+/** The improvements on the table, as far as they can still be taken. */
+const offered = (L, ups) => { const ok = id => typeof id === 'string' && upById(id) && ups.filter(x => x === id).length < (upById(id).max || 1), a = Array.isArray(L) ? [...new Set(L)].filter(ok).slice(0, 3) : []; return a.length ? a : null; };
 /** A saved campaign, if it can be fought on: the act has to exist, any other part that makes no sense is replaced by a plain one. */
 export function savedRun(r) {
-  if (!r || !Number.isInteger(r.act) || !ACTS[r.act]) return null; const k = table(r.keep, (id, hp) => ORDER.includes(id) && hp > 0 && hp <= 1), keep = Object.keys(k).length ? k : null;
-  return { act: r.act, ups: list(r.ups, upById), keep, diff: DIFFS[r.diff]?.n ? r.diff : 'regular', sum: like(SUM, r.sum), ranks: ACTS.slice(0, r.act).map((_, i) => (RANKS.includes(r.ranks?.[i]) ? r.ranks[i] : 'C')), due: !!keep && r.due === true, aid: keep ? int(r.aid, 0, AID, has(r, 'aid') ? 0 : AID) : 0 }; /* a save from before the engineers came may hold a ruin nobody could win from: they come at once */
+  if (!r || !Number.isInteger(r.act) || !ACTS[r.act]) return null; const k = table(r.keep, (id, hp) => ORDER.includes(id) && typeof hp === 'number' && hp > 0 && hp <= 1), keep = Object.keys(k).length ? k : null, ups = list(r.ups, upById), due = !!keep && r.due === true;
+  return { act: r.act, ups, keep, diff: typeof r.diff === 'string' && has(DIFFS, r.diff) ? r.diff : 'regular', sum: like(SUM, r.sum), ranks: ACTS.slice(0, r.act).map((_, i) => (RANKS.includes(r.ranks?.[i]) ? r.ranks[i] : 'C')), due, offer: due ? offered(r.offer, ups) : null, aid: keep ? int(r.aid, 0, AID, has(r, 'aid') ? 0 : AID) : 0 }; /* a save from before the engineers came may hold a ruin nobody could win from: they come at once */
 }
 export class Campaign extends Mode {
-  constructor(g, o) { super(g, o); this.name = '战役'; this.act = 0; this.ranks = []; this.due = false; this.aid = 0; Object.assign(this, savedRun(o.resume)); }
+  constructor(g, o) { super(g, o); this.name = '战役'; this.act = 0; this.ranks = []; this.due = false; this.offer = null; this.aid = 0; Object.assign(this, savedRun(o.resume)); }
   saveRun() { const p = this.g.profile; p.run = savedRun(this); p.lost = false; p.save(); }
   *run() {
     const { g } = this; this.saveRun(); while (this.act < 3) {
@@ -56,8 +58,8 @@ export class Campaign extends Mode {
     this.saveRun(); g.feat('campaign', { diff: this.diff }); const p = g.profile, b = p.best.camp, pts = { 'S+': 5, S: 4, A: 3, B: 2, C: 1 }, avg = Math.round(this.ranks.reduce((a, x) => a + (pts[x] || 1), 0) / 3), rk = ['C', 'C', 'B', 'A', 'S', 'S+'][avg]; if (!b[this.diff] || pts[b[this.diff]] < pts[rk]) b[this.diff] = rk; p.save(); yield* this.ask(done => g.pages.ending(this, rk, done)); g.ui.closeSheet();
   }
   get down() { return ORDER.filter(id => !(this.keep[id] > 0)); }
-  /** Between machines: one improvement, one gun rebuilt. */
-  *rest(o = {}) { const { g } = this, heal = o.heal ?? .5, k = yield* this.ask(done => g.pages.rest({ ups: offer(this.ups), dead: this.down, n: 1, keep: this.keep, title: o.title || '战斗间隙', mode: this }, done)); for (const id of ORDER) if (this.keep[id] > 0) this.keep[id] = Math.min(1, this.keep[id] + heal); if (k.up) this.ups.push(k.up); for (const id of k.post) this.keep[id] = o.rebuild ?? .75; }
+  /** Between machines: one improvement, one gun rebuilt. What is on the table stays there until something is taken, also when the page is opened again. */
+  *rest(o = {}) { this.offer = offered(this.offer, this.ups) || offer(this.ups).map(u => u.id); this.saveRun(); const { g } = this, heal = o.heal ?? .5, k = yield* this.ask(done => g.pages.rest({ ups: this.offer.map(upById), dead: this.down, n: 1, keep: this.keep, title: o.title || '战斗间隙', mode: this }, done)); for (const id of ORDER) if (this.keep[id] > 0) this.keep[id] = Math.min(1, this.keep[id] + heal); if (k.up) this.ups.push(k.up); this.offer = null; for (const id of k.post) this.keep[id] = o.rebuild ?? .75; }
   /** An act was lost: what still stands is made whole and two more positions come back, so nobody has to fight the same ruin again. Returns the news. */
   regroup() { if (!this.keep || ORDER.every(id => this.keep[id] === 1)) return ''; const down = this.down, few = down.length <= AID; for (const id of ORDER) if (few || this.keep[id] > 0) this.keep[id] = 1; this.aid = few ? 0 : AID; return few ? (down.length ? '重打时，七处阵地会全部补齐。' : '重打时，七处阵地都会修好。') : '重打前，可以再补建两处阵地。'; }
   /** Walking away from a battle is losing it: the engineers come all the same. */

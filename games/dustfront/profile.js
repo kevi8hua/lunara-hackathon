@@ -1,5 +1,5 @@
 // What the player keeps between visits: settings, liveries, records, medals, found relics and the run checkpoint.
-import { store, like, table, list, num, int, has } from '../shared/core/util.js';
+import { Keep, merge3, settle, like, table, list, num, int, has } from '../shared/core/util.js';
 import { MECHS, PAINTS } from './mechs.js';
 import { BADGES } from './icons.js';
 import { MODULES } from './modules.js';
@@ -13,19 +13,27 @@ const RANGE = { master: [0, 1], sfx: [0, 1], music: [0, 1], zoom: [.8, 1.3], btn
 /** A saved livery with every part that makes no sense put back to the factory's. */
 export function savedLivery(v) { const d = LIVERY(), l = like(d, v); for (const k of ['a', 's', 'c', 'g']) l[k] = int(l[k], -1, 0xffffff); l.wear = num(l.wear, 0, 1, d.wear); if (!PAINTS.some(p => p.id === l.base)) l.base = d.base; if (!has(BADGES, l.badge)) l.badge = d.badge; if (!/^\d\d$/.test(l.num)) l.num = d.num; return l; }
 
+/** Two pages open at once: records keep the better value, relics are pooled, everything else as in settle(). */
+const pool = (p, b, m, t) => p === '/best/sector' || p === '/best/abyss' ? Math.max(m || 0, t || 0) : p === '/best/rush' && m && t ? (t.pts > m.pts ? t : m) : p === '/relics' && m && t ? [...new Set([...m, ...t])] : p.startsWith('/n/duel/') ? 1 : /^\/liv\/\w+$/.test(p) && !b && m && t ? merge3(LIVERY(), m, t, pool, p) : settle(p, b, m, t);
+
 export class Profile {
-  /** Reads the save part by part: what cannot be understood falls back to its default, the rest is kept. */
-  constructor() {
-    const d = DEFAULT(), s = store.get(KEY, null); Object.assign(this, d); if (!s || s.v !== 1) return; const set = this.set = like(d.set, s.set); for (const k in RANGE) set[k] = num(set[k], ...RANGE[k], d.set[k]); for (const k of ['aim', 'view']) set[k] = Math.round(set[k]); if (!['auto', 'low', 'mid', 'high'].includes(set.q)) set.q = 'auto';
+  /** `check` turns a saved expedition into one that can be flown on, or into null. */
+  constructor(check) { this.check = check; this.lost = false; this.keep = new Keep(KEY, DEFAULT, pool, s => s.v === 1); this.take(this.keep.read()); }
+  /** Reads a record part by part: what cannot be understood falls back to its default, the rest is kept. */
+  take(s) {
+    const d = DEFAULT(); Object.assign(this, d); if (!s || s.v !== 1) return; const set = this.set = like(d.set, s.set); for (const k in RANGE) set[k] = num(set[k], ...RANGE[k], d.set[k]); for (const k of ['aim', 'view']) set[k] = Math.round(set[k]); if (!['auto', 'low', 'mid', 'high'].includes(set.q)) set.q = 'auto';
     this.diff = int(s.diff, 0, 2, d.diff); if (known(s.mech)) this.mech = s.mech; const M = list(s.modules, k => has(MODULES, k)); if (M.length === 2 && M[0] !== M[1]) this.modules = M; this.liv = table(s.liv, known); for (const k in this.liv) this.liv[k] = savedLivery(this.liv[k]);
     const b = s.best || {}, r = b.rush, n = s.n || {}, B = this.best; if (int(b.sector, 1, 9, 0)) B.sector = b.sector; if (int(b.abyss, 1, 1e6, 0)) B.abyss = b.abyss; if (r && RANKS.includes(r.rank)) B.rush = { rank: r.rank, pts: num(r.pts, 0, 1e6), time: num(r.time, 0, 1e9), hidden: r.hidden === true };
-    this.medals = table(s.medals, (k, t) => t > 0 && MEDALS.some(m => m.id === k)); this.relics = [...new Set(list(s.relics, k => has(RELICS, k)))]; this.altar = this.relics.includes(s.altar) ? s.altar : null; this.seen = table(s.seen, (k, v) => typeof v === 'boolean'); const wins = (k, v) => known(k) && v > 0; for (const k of ['kills', 'parry', 'perfect', 'rocks', 'time']) this.n[k] = num(n[k], 0, 1e12); this.n.wins = table(n.wins, wins); this.n.duel = table(n.duel, wins); this.run = s.run || null;
+    this.medals = table(s.medals, (k, t) => typeof t === 'number' && t > 0 && MEDALS.some(m => m.id === k)); this.relics = [...new Set(list(s.relics, k => has(RELICS, k)))]; this.altar = this.relics.includes(s.altar) ? s.altar : null; this.seen = table(s.seen, (k, v) => typeof v === 'boolean'); const wins = (k, v) => known(k) && typeof v === 'number' && v > 0; for (const k of ['kills', 'parry', 'perfect', 'rocks', 'time']) this.n[k] = num(n[k], 0, 1e12); this.n.wins = table(n.wins, wins); this.n.duel = table(n.duel, wins); if (s.run) { this.run = this.check(s.run); this.lost = !this.run; }
   }
-  save() { const o = {}; for (const k in DEFAULT()) o[k] = this[k]; store.set(KEY, o); }
+  record() { const o = {}; for (const k in DEFAULT()) o[k] = this[k]; return o; }
+  /** Takes over what another open page has stored since; true when there was something. */
+  pull() { const o = this.record(), q = this.keep.join(o); if (q === o) return false; this.take(q); return true; }
+  save() { this.pull(); return this.keep.write(this.record()); }
   /** Livery of one machine; every machine keeps its own. */
   livery(id = this.mech) { return this.liv[id] ||= LIVERY(); }
   get mythic() { return !!(this.medals.clear || this.medals.rush); }
-  wipe() { Object.assign(this, DEFAULT(), { lost: false }); this.save(); }
+  wipe() { Object.assign(this, DEFAULT(), { lost: false }); this.keep.write(this.record()); }
 }
 
 /** got(p, kind, data) decides on an event; prog gives a progress pair for the medal room. */
@@ -57,4 +65,4 @@ export const MEDALS = [
 const A = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', B32 = b => { let v = 0, n = 0, s = ''; for (const x of b) { v = v << 8 | x; n += 8; while (n >= 5) { s += A[v >> n - 5 & 31]; n -= 5; } v &= (1 << n) - 1; } if (n) s += A[v << 5 - n & 31]; return s; }, U32 = s => { let v = 0, n = 0; const o = []; for (const c of s) { const i = A.indexOf(c); if (i < 0) return null; v = v << 5 | i; n += 5; if (n >= 8) { o.push(v >> n - 8 & 255); n -= 8; } v &= (1 << n) - 1; } return o; };
 const rgb = v => v >= 0 ? [1, v >> 16 & 255, v >> 8 & 255, v & 255] : [0], badges = Object.keys(BADGES);
 export function encode(mech, l) { const b = [MECHS.findIndex(m => m.id === mech), PAINTS.findIndex(p => p.id === l.base), badges.indexOf(l.badge), +l.num || 0, Math.round(l.wear * 100), ...rgb(l.a), ...rgb(l.s), ...rgb(l.c), ...rgb(l.g)]; b.push(b.reduce((a, c) => (a * 31 + c) & 255, 7)); return 'DF-' + B32(b).replace(/(.{5})(?=.)/g, '$1-'); }
-export function decode(code) { const s = String(code).toUpperCase().replace(/^\s*DF/, '').replace(/[^0-9A-Z]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0'), b = U32(s); if (!b || b.length < 10) return null; for (let n = b.length; n >= 10; n--) { const q = b.slice(0, n), sum = q.pop(); if (q.reduce((a, c) => (a * 31 + c) & 255, 7) !== sum) continue; let i = 5; const col = () => q[i++] ? (i += 3, q[i - 3] << 16 | q[i - 2] << 8 | q[i - 1]) : -1; if (!MECHS[q[0]] || !PAINTS[q[1]] || !badges[q[2]] || q[3] > 99 || q[4] > 100) return null; const l = { base: PAINTS[q[1]].id, badge: badges[q[2]], num: String(q[3]).padStart(2, '0'), wear: q[4] / 100, a: col(), s: col(), c: col(), g: col() }; if (i !== q.length) return null; return { mech: MECHS[q[0]].id, liv: l }; } return null; }
+export function decode(code) { if (String(code).length > 200) return null; /* a code has 30 or so characters; anything long would keep the page busy for minutes */ const s = String(code).toUpperCase().replace(/^\s*DF/, '').replace(/[^0-9A-Z]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0'), b = U32(s); if (!b || b.length < 10) return null; for (let n = b.length; n >= 10; n--) { const q = b.slice(0, n), sum = q.pop(); if (q.reduce((a, c) => (a * 31 + c) & 255, 7) !== sum) continue; let i = 5; const col = () => q[i++] ? (i += 3, q[i - 3] << 16 | q[i - 2] << 8 | q[i - 1]) : -1; if (!MECHS[q[0]] || !PAINTS[q[1]] || !badges[q[2]] || q[3] > 99 || q[4] > 100) return null; const l = { base: PAINTS[q[1]].id, badge: badges[q[2]], num: String(q[3]).padStart(2, '0'), wear: q[4] / 100, a: col(), s: col(), c: col(), g: col() }; if (i !== q.length) return null; return { mech: MECHS[q[0]].id, liv: l }; } return null; }

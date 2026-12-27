@@ -1,6 +1,6 @@
 // Terrain, destructible rock, painted ground state (scorch, molten heat, tracks), water and debris.
 import * as THREE from 'three';
-import { patch, G, blit, passMat, fxMat } from './materials.js';
+import { patch, G, blit, passMat, fxMat, once } from './materials.js';
 import { HM } from './fx.js';
 import { rng, clamp, lerp, smooth, rand, TAU, segCapsule } from './util.js';
 
@@ -37,7 +37,7 @@ export class World {
   constructor(engine, fx, ps, { size = 220, radius = 88, state = true, n = engine.tier.terrain, grid = null, he = size / 150 } = {}) {
     this.engine = engine; this.fx = fx; this.ps = ps; this.size = size; this.radius = radius; this.n = n; this.grid = grid; this.h = new Float32Array(this.n * this.n); this.half = new Uint16Array(this.n * this.n); this.solids = []; this.group = new THREE.Group(); engine.scene.add(this.group); this.debris = []; this.disposables = []; this.water = null; this.waterY = -99;
     const t = this.tex = new THREE.DataTexture(this.half, this.n, this.n, THREE.RedFormat, THREE.HalfFloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.internalFormat = 'R16F'; HM.tex.value = t; HM.info.value.set(0, 0, size * this.n / (this.n - 1), 0); ps.setHeight(t, HM.info.value.z);
-    const S = this.sN = engine.tierId === 'low' ? 512 : 1024; this.state = new THREE.WebGLRenderTarget(S, S, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); this.useState = state; this._stampInit(); this.fadeT = 0; this.fadeN = 0;
+    const S = this.sN = engine.tierId === 'low' ? 512 : 1024; this.state = new THREE.WebGLRenderTarget(S, S, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); this.useState = state; once(() => this._clean()); this._stampInit(); this.fadeT = 0; this.fadeN = 0;
     const c = k => ({ value: new THREE.Color(k) }); this.gu = { uState: { value: this.state.texture }, uSize: { value: size }, uHgt: { value: t }, uHS: { value: HM.info.value.z }, uA: c(0x6b5a45), uB: c(0x4a3d30), uC: c(0x3a3230), uGlowC: c(0x2fe0a0), uKind: { value: 0 }, uRough: { value: .95 }, uWetY: { value: -99 }, uAcc: { value: 0 }, uHe: { value: he } };
     this._terrain(); this._debrisInit();
   }
@@ -73,6 +73,8 @@ export class World {
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * n * 3).fill(0), 3)); g.setIndex(new THREE.BufferAttribute(ix, 1)); this.ground = new THREE.Mesh(g, this._groundMat('ground-in', true)); this.ground.frustumCulled = false; this.ground.receiveShadow = true; this.engine.scene.add(this.ground); this.farMat = this._groundMat('ground-far', false);
   }
   height(x, z) { const n = this.n, u = clamp((x / this.size + .5) * (n - 1), 0, n - 1.001), v = clamp((z / this.size + .5) * (n - 1), 0, n - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, h = this.h, a = j * n + i; return (h[a] * (1 - f) + h[a + 1] * f) * (1 - g) + (h[a + n] * (1 - f) + h[a + n + 1] * f) * g; }
+  /** Wipe every scorch mark and track off the ground. */
+  _clean() { const r = this.engine.renderer; r.setRenderTarget(this.state); r.setClearColor(0x000000, 0); r.clear(); r.setRenderTarget(null); }
   _upload() { const f = THREE.DataUtils.toHalfFloat; for (let i = 0; i < this.h.length; i++) this.half[i] = f(this.h[i]); this.tex.needsUpdate = true; }
   /** Dig a crater with a raised lip. */
   crater(p, r, depth) { const n = this.n, S = this.size, k = (n - 1) / S, c = this.maxDig ?? 3.2, i0 = Math.max(0, Math.floor((p.x - r * 1.6 + S / 2) * k)), i1 = Math.min(n - 1, Math.ceil((p.x + r * 1.6 + S / 2) * k)), j0 = Math.max(0, Math.floor((p.z - r * 1.6 + S / 2) * k)), j1 = Math.min(n - 1, Math.ceil((p.z + r * 1.6 + S / 2) * k)); const f = THREE.DataUtils.toHalfFloat;
@@ -82,8 +84,7 @@ export class World {
   load(cfg) {
     this.unload(); this.cfg = cfg; const R = rng(cfg.seed || 1), n = this.n, S = this.size, u = this.gu; const H = cfg.height || (() => 0); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) this.h[j * n + i] = H((i / (n - 1) - .5) * S, (j / (n - 1) - .5) * S); this.h0 = this.h.slice(); this._upload();
     u.uA.value.set(cfg.ground[0]); u.uB.value.set(cfg.ground[1]); u.uC.value.set(cfg.ground[2]); u.uGlowC.value.set(cfg.groundGlow ?? 0x2fe0a0); u.uKind.value = cfg.kind ?? 0; u.uRough.value = cfg.rough ?? .95; u.uAcc.value = cfg.wet ?? 0; const d = new THREE.Color(cfg.dust ?? cfg.ground[0]); this.ps.dustCol = [d.r * 1.25 + .02, d.g * 1.25 + .02, d.b * 1.25 + .02];
-    const r = this.engine.renderer; r.setRenderTarget(this.state); r.setClearColor(0x000000, 0); r.clear(); r.setRenderTarget(null);
-    this._far(cfg, H); this._rockMat(cfg); if (cfg.water !== undefined) this._water(cfg); else this.waterY = -99; u.uWetY.value = this.waterY; if (cfg.place) cfg.place(this, R); this._pebbles(cfg, R); this._commit();
+    this._clean(); this._far(cfg, H); this._rockMat(cfg); if (cfg.water !== undefined) this._water(cfg); else this.waterY = -99; u.uWetY.value = this.waterY; if (cfg.place) cfg.place(this, R); this._pebbles(cfg, R); this._commit();
   }
   unload() { for (const o of this.group.children.slice()) { this.group.remove(o); o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material && o.userData.ownMat) o.material.dispose(); } this.solids = []; this.kinds = {}; this.water = null; this.debris.length = 0; this.chunk && (this.chunk.count = 0); }
   _far(cfg, H) {

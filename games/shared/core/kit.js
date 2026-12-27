@@ -1,7 +1,7 @@
 // Hard-surface modelling kit. Everything is chamfered so edges catch light, and merged into one
 // geometry whose vertices carry a bone index, a palette slot and surface data.
 import * as THREE from 'three';
-import { patch, G, blit, passMat } from './materials.js';
+import { patch, G, blit, passMat, once } from './materials.js';
 import { TAU, rng } from './util.js';
 
 /** Palette slots. Paint schemes only rewrite these colours. */
@@ -94,7 +94,10 @@ export function paint(g, palette) { const c = g.attributes.color, s = g.userData
 let panelTex;
 /** R panel lines, G roughness variation, BA tangent normal. Drawn once at start-up. */
 export function panelMap(renderer) {
-  if (panelTex) return panelTex; const N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), R = rng(77); c.fillStyle = '#808080'; c.fillRect(0, 0, N, N);
+  if (panelTex) return panelTex; const N = 1024, rt = new THREE.WebGLRenderTarget(N, N, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4, depthBuffer: false }); once(() => _panels(renderer, rt, N)); panelTex = rt.texture; return panelTex;
+}
+function _panels(renderer, rt, N) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), R = rng(77); c.fillStyle = '#808080'; c.fillRect(0, 0, N, N);
   const cells = []; const split = (x, y, w, h, d) => { if (d <= 0 || (w < 110 && h < 110) || (d < 3 && R() < .22)) { cells.push([x, y, w, h]); return; } const k = R.range(.34, .66); if (w > h) { split(x, y, w * k, h, d - 1); split(x + w * k, y, w * (1 - k), h, d - 1); } else { split(x, y, w, h * k, d - 1); split(x, y + h * k, w, h * (1 - k), d - 1); } }; split(0, 0, N, N, 6);
   for (const [x, y, w, h] of cells) {
     const g = 128 + R.range(-7, 7) | 0; c.fillStyle = `rgb(${g},${g},${g})`; c.fillRect(x, y, w, h); c.strokeStyle = '#2a2a2a'; c.lineWidth = 3; const cut = R() < .5 ? Math.min(w, h) * .18 : 0; c.beginPath(); c.moveTo(x + cut, y); c.lineTo(x + w, y); c.lineTo(x + w, y + h - cut); c.lineTo(x + w - cut, y + h); c.lineTo(x, y + h); c.lineTo(x, y + cut); c.closePath(); c.stroke();
@@ -102,9 +105,8 @@ export function panelMap(renderer) {
     const t = R(); if (t < .20 && w > 80 && h > 60) { const n = R.int(3, 5); for (let i = 0; i < n; i++) { c.fillStyle = '#303030'; c.fillRect(x + w * .25, y + h * .3 + i * 9, w * .5, 4); } } else if (t < .36 && w > 70 && h > 70) { c.fillStyle = '#9a9a9a'; c.fillRect(x + w * .3, y + h * .3, w * .4, h * .4); c.strokeStyle = '#333'; c.lineWidth = 2; c.strokeRect(x + w * .3, y + h * .3, w * .4, h * .4); } else if (t < .5) { c.strokeStyle = '#3c3c3c'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + w * .5, y); c.lineTo(x + w * .5, y + h * .4); c.lineTo(x + w * .78, y + h * .62); c.lineTo(x + w * .78, y + h); c.stroke(); }
   }
   const src = new THREE.CanvasTexture(cv); src.wrapS = src.wrapT = THREE.RepeatWrapping; src.minFilter = THREE.LinearFilter; src.generateMipmaps = false;
-  const rt = new THREE.WebGLRenderTarget(N, N, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4, depthBuffer: false });
   const m = passMat(`uniform sampler2D t, n; void main(){ vec2 e = vec2(1. / ${N}., 0.); float h = texture2D(t, vUv).r; float x = texture2D(t, vUv + e.xy).r - texture2D(t, vUv - e.xy).r, y = texture2D(t, vUv + e.yx).r - texture2D(t, vUv - e.yx).r; vec4 g = texture2D(n, vUv * 3.); gl_FragColor = vec4(h, clamp(g.r * .6 + g.g * .4, 0., 1.), .5 - x * .55, .5 - y * .55); }`, { t: { value: src }, n: G.uNoise });
-  blit(renderer, m, rt); renderer.setRenderTarget(null); m.dispose(); src.dispose(); panelTex = rt.texture; return panelTex;
+  blit(renderer, m, rt); renderer.setRenderTarget(null); m.dispose(); src.dispose();
 }
 
 /**

@@ -1,5 +1,5 @@
 // Settings, records and medals, kept in the browser where it allows it.
-import { store, like, table, num, int } from '../shared/core/util.js';
+import { Keep, settle, like, table, num, int } from '../shared/core/util.js';
 export const KEY = 'greyrock.v1';
 export const DEFAULTS = { q: 'auto', master: .8, sfx: 1, music: .7, sens: 1, zsens: .8, invert: false, assist: true, shake: true, calm: false, slow: true, nums: true, radio: true };
 export const RANKS = ['C', 'B', 'A', 'S', 'S+'];
@@ -12,11 +12,19 @@ export const MEDALS = [
   { id: 'camp', n: '灰岩还在', d: '打完三幕战役', got: (p, k) => k === 'campaign' }, { id: 'vet', n: '老兵', d: '以老兵难度打完战役', got: (p, k, d) => k === 'campaign' && d.diff === 'veteran' }, { id: 'siege5', n: '第五夜', d: '围城守过第 5 波', got: (p, k, d) => k === 'wave' && d.n >= 5 }, { id: 'siege10', n: '第十夜', d: '围城守过第 10 波', got: (p, k, d) => k === 'wave' && d.n >= 10 },
 ];
 const RANGE = { master: [0, 1], sfx: [0, 1], music: [0, 1], sens: [.3, 2.4], zsens: [.3, 1.6] }, DIFF = ['recruit', 'regular', 'veteran'], TITAN = ['matins', 'anvil', 'cathedral'];
+const BLANK = () => ({ set: { ...DEFAULTS }, medals: {}, best: { act: {}, camp: {}, wave: 0 }, n: { time: 0, fights: 0, wins: 0, kills: 0, parts: 0, cuts: 0, perfect: 0, downed: 0 }, seen: {}, run: null });
+/** Two pages open at once: records keep the better value, everything else as in settle(). */
+const pool = (p, b, m, t) => p === '/best/wave' || p.startsWith('/seen/') ? Math.max(m || 0, t || 0) : /^\/best\/(act|camp)\//.test(p) && m && t ? (RANKS.indexOf(m) < RANKS.indexOf(t) ? t : m) : settle(p, b, m, t);
 export class Profile {
-  /** Reads the save part by part: what cannot be understood falls back to its default, the rest is kept. */
-  constructor() {
-    const d = store.get(KEY, null) || {}, s = this.set = like(DEFAULTS, d.set), b = d.best || {}, rank = keys => (k, r) => keys.includes(k) && RANKS.includes(r); for (const k in RANGE) s[k] = num(s[k], ...RANGE[k], DEFAULTS[k]); if (!['auto', 'low', 'mid', 'high'].includes(s.q)) s.q = 'auto'; if (DIFF.includes(d.set?.diff)) s.diff = d.set.diff;
-    this.medals = table(d.medals, (k, t) => t > 0 && MEDALS.some(m => m.id === k)); this.best = { act: table(b.act, rank(TITAN)), camp: table(b.camp, rank(DIFF)), wave: int(b.wave, 0, 1e6) }; this.n = like({ time: 0, fights: 0, wins: 0, kills: 0, parts: 0, cuts: 0, perfect: 0, downed: 0 }, d.n); for (const k in this.n) this.n[k] = Math.max(0, this.n[k]); this.seen = table(d.seen, (k, v) => v > 0); this.run = d.run || null;
+  /** `check` turns a saved campaign into one that can be fought on, or into null. */
+  constructor(check) { this.check = check; this.lost = false; this.run = null; this.keep = new Keep(KEY, BLANK, pool); this.take(this.keep.read()); }
+  /** Reads a record part by part: what cannot be understood falls back to its default, the rest is kept. */
+  take(r) {
+    const d = r && typeof r === 'object' ? r : {}, s = this.set = like(DEFAULTS, d.set), b = d.best || {}, rank = keys => (k, r) => keys.includes(k) && RANKS.includes(r); for (const k in RANGE) s[k] = num(s[k], ...RANGE[k], DEFAULTS[k]); if (!['auto', 'low', 'mid', 'high'].includes(s.q)) s.q = 'auto'; if (DIFF.includes(d.set?.diff)) s.diff = d.set.diff;
+    this.medals = table(d.medals, (k, t) => typeof t === 'number' && t > 0 && MEDALS.some(m => m.id === k)); this.best = { act: table(b.act, rank(TITAN)), camp: table(b.camp, rank(DIFF)), wave: int(b.wave, 0, 1e6) }; this.n = like(BLANK().n, d.n); for (const k in this.n) this.n[k] = Math.max(0, this.n[k]); this.seen = table(d.seen, (k, v) => typeof v === 'number' && v > 0); this.run = null; if (d.run) { this.run = this.check(d.run); this.lost = !this.run; }
   }
-  save() { store.set(KEY, { set: this.set, medals: this.medals, best: this.best, n: this.n, seen: this.seen, run: this.run }); }
+  record() { return { set: this.set, medals: this.medals, best: this.best, n: this.n, seen: this.seen, run: this.run }; }
+  /** Takes over what another open page has stored since; true when there was something. */
+  pull() { const o = this.record(), q = this.keep.join(o); if (q === o) return false; this.take(q); return true; }
+  save() { this.pull(); return this.keep.write(this.record()); }
 }
