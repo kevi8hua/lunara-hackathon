@@ -6,10 +6,10 @@ import { MODULES } from './modules.js';
 import { RELICS } from './upgrades.js';
 
 export const KEY = 'dustfront.v1';
-export const DEFAULT = () => ({ v: 1, set: { q: 'auto', master: .8, sfx: .9, music: .5, shake: true, calm: false, zoom: 1, aim: 0, btn: 1, view: 0, nums: true }, diff: 1, mech: 'falcon', modules: ['autoaim', 'repair'], liv: {}, best: {}, run: null, medals: {}, relics: [], altar: null, n: { kills: 0, parry: 0, perfect: 0, rocks: 0, wins: {}, duel: {}, time: 0 }, seen: {} });
+export const DEFAULT = () => ({ v: 1, set: { q: 'auto', master: .8, sfx: .9, music: .5, shake: true, calm: false, zoom: 1, aim: 0, btn: 1, view: 0, turn: 1, haptic: true, nums: true }, diff: 1, mech: 'falcon', modules: ['autoaim', 'repair'], liv: {}, best: {}, run: null, medals: {}, relics: [], altar: null, n: { kills: 0, parry: 0, perfect: 0, rocks: 0, wins: {}, duel: {}, time: 0 }, seen: {} });
 export const LIVERY = () => ({ base: 'factory', a: -1, s: -1, c: -1, g: -1, badge: 'dune', num: '07', wear: .4 });
 export const RANKS = ['C', 'B', 'A', 'S', 'S+'];
-const RANGE = { master: [0, 1], sfx: [0, 1], music: [0, 1], zoom: [.8, 1.3], btn: [.8, 1.3], aim: [0, 3], view: [0, 1] }, known = id => MECHS.some(m => m.id === id);
+const RANGE = { master: [0, 1], sfx: [0, 1], music: [0, 1], zoom: [.8, 1.3], btn: [.8, 1.3], turn: [.4, 2.2], aim: [0, 3], view: [0, 1] }, known = id => MECHS.some(m => m.id === id);
 /** A saved livery with every part that makes no sense put back to the factory's. */
 export function savedLivery(v) { const d = LIVERY(), l = like(d, v); for (const k of ['a', 's', 'c', 'g']) l[k] = int(l[k], -1, 0xffffff); l.wear = num(l.wear, 0, 1, d.wear); if (!PAINTS.some(p => p.id === l.base)) l.base = d.base; if (!has(BADGES, l.badge)) l.badge = d.badge; if (!/^\d\d$/.test(l.num)) l.num = d.num; return l; }
 

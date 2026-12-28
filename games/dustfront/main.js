@@ -30,7 +30,7 @@ class Game {
     this.input.grab = () => this.inBattle && !this.paused && !$('modal').innerHTML; this.input.onKey = (c, dn) => { if (!dn || !this.inBattle) return; if ((c === 'Escape' || c === 'KeyP') && !this.paused) this.askPause(); else if (c === 'KeyV' && !this.paused) this.ui.view(); }; document.addEventListener('visibilitychange', () => { if (document.hidden && this.inBattle && !this.paused) this.askPause(); }); $('gl').addEventListener('click', () => this.ui.lockPointer()); if (this.input.rot) { const t = $('turn'); t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 4200); }
     $('boot').classList.add('done'); setTimeout(() => $('boot').remove(), 600); this.last = performance.now(); requestAnimationFrame(t => this.loop(t)); window.claude?.hot?.snapshot?.(() => ({ page: this.menu.page || 'title' }));
   }
-  applySettings() { const s = this.profile.set, a = this.audio, b = this.bset; a.volume('master', s.master); a.volume('sfx', s.sfx); a.volume('music', s.music); b.calm = s.calm || !s.shake; b.zoom = s.zoom; this.engine.fx.calm = s.calm; this.ui.fit(); }
+  applySettings() { const s = this.profile.set, a = this.audio, b = this.bset; a.volume('master', s.master); a.volume('sfx', s.sfx); a.volume('music', s.music); b.calm = s.calm || !s.shake; b.zoom = s.zoom; this.engine.fx.calm = s.calm; this.input.haptic = s.haptic; this.ui.fit(); }
 
   /* ----- frame ----- */
   loop(t) { requestAnimationFrame(q => this.loop(q)); if (this.manual) { this.last = t; return; } const ms = Math.min(250, t - this.last); this.last = t; if (document.hidden || this.engine.lost) return; this.engine.pace(ms); this.step(Math.min(.05, ms / 1000)); this.engine.render(); }

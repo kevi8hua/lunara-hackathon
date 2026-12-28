@@ -56,7 +56,7 @@ export class War {
   sound(name, p, { v = 1, r = 1 } = {}) { if (!p) return this.audio.play(name, { v, r }); const d = p.distanceTo ? p.distanceTo(this.ear) : this.ear.distanceTo(p); if (d < 45) return this.audio.play(name, { v, r }); const q = { x: p.x, z: p.z }; this.clock.after(Math.min(1.9, d / 340) * this.ts, () => this.audio.play(name, { p: q, v: v * 1.25, r })); }
   loop(name, v) { return this.audio.loop(name, v); }
   quake(p, k) { const d = p.distanceTo ? p.distanceTo(this.ear) : 0; this.quakeV = Math.min(3.2, this.quakeV + k * Math.pow(clamp(1 - d / 720, .06, 1), 1.6) * 1.35); }
-  kick(k, side = 0) { this.kickV = Math.min(2.4, this.kickV + k); this.kickS = side; }
+  kick(k, side = 0) { this.kickV = Math.min(2.4, this.kickV + k); this.kickS = side; this.emit('kick', { k }); }
   hush(k, sec) { if (this.set.slow === false) return; this.hushK = k; this.hushT = Math.max(this.hushT, sec); }
   /** Eyes: +1 while the glare lasts, −1 once it goes out, a fraction for a single flash. */
   adapt(k) { if (k === 1) { this.glare++; } else if (k === -1) { this.glare = Math.max(0, this.glare - 1); this.eye = .42; this.embers = 6; } else { this.eye = Math.min(this.eye, 1 - k * .5); this.E.flash(k * .28, 0xffe6c8); } }
