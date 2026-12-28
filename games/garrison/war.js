@@ -107,8 +107,10 @@ export class War {
 
   /* ---------- orders ---------- */
   can(id) { const o = ORDERS[id]; return o && this.points >= o.c && !this.over && !(o.dark && !this.dark) && this.titan && !this.titan.dead; }
+  /** This cannot be done now: the player hears and feels it. */
+  no(p) { this.sound('deny', p); this.emit('deny', {}); return false; }
   order(id, look) {
-    if (!this.can(id)) { this.sound('deny'); return false; } this.points -= ORDERS[id].c; this.stats.orders++; this.sound('order'); this.emit('order', { id }); const aim = look && look.p ? look.p.clone() : this.titan.chest(new V());
+    if (!this.can(id)) return this.no(); this.points -= ORDERS[id].c; this.stats.orders++; this.sound('order'); this.emit('order', { id }); const aim = look && look.p ? look.p.clone() : this.titan.chest(new V());
     if (id === 'repair') { for (const p of this.living()) { const k = p === this.me ? .45 : .18; for (let i = 0; i < 6; i++) this.later(i * .8, () => { p.repair(k / 6); if (p !== this.me) this.ps.sparks(p.pos, 4, { speed: 5, life: .5, size: .1 }); }); } this.sound('heal'); } else if (id === 'smoke') { this.smoke = 9; this.sound('mortar', null, { v: .8 }); for (let i = 0; i < 16; i++) this.later(i * .05, () => { const x = -190 + i * 25 + rand(-8, 8), z = 268 + rand(-10, 14); this._puff(x, z, 1); }); } else if (id === 'focus') { this.focusT = 10; this.focusOn = look && (look.part || look.esc) ? look : null; }
     else if (id === 'barrage') { this.sound('siren', null, { v: .35, r: 1.4 }); this.fx.ring(T1.copy(aim).setY(this.field.height(aim.x, aim.z) + .5), 26, 4.6, { style: 1, c0: [1.8, 1.4, .8], c1: [.6, .4, .2] }); for (let i = 0; i < 14; i++) this.later(1.9 + i * .21 + rand(.08), () => { const T = this.titan, q = look && look.part && look.part.alive && T ? T.center(look.part, new V()) : aim.clone(); q.x += rand(-9, 9); q.z += rand(-9, 9); const a = q.clone().add(D.set(rand(-20, 20), 300, 170)), v = q.clone().sub(a).normalize().multiplyScalar(260); if (i % 3 === 0) this.sound('whistle', q, { v: .8, r: 1.3 }); this.shots.add({ kind: 'howl', own: 0, p: a, v, g: 0, life: 3, by: 'support', top: true, h: this.props.take('bigshell'), trail: null, on: h => this.impact(h, { dmg: 210 * this.mods.dmg, type: 'he', splash: 11, top: true, by: 'support', fx: 'howl' }) }); }); }
     else if (id === 'flare') { this.flare = 30; this.flareP = new V(rand(-20, 20), 210, clamp(this.titan.pos.z + 40, -200, 220)); this.sound('mortar', null, { v: .8, r: 1.4 }); if (!this.flareL) this.flareL = this.E.holdLight(0xffe2b4, 0, 620); } return true;
@@ -118,7 +120,7 @@ export class War {
   /* ---------- who sits where ---------- */
   take(post, quiet) { const old = this.me; if (old === post) return; this.me = post; if (old) { old.silence(); old.ch = 0; old.holding = false; old.locks = []; } post.silence(); this.crews.get(post.id)?.idle(); if (!quiet) this.emit('take', { post, from: old }); }
   /** Voluntary transfer. */
-  swap(post) { if (!post || !post.alive || post === this.me || this.over || this.points < 1) { this.sound('deny'); return false; } this.points -= 1; this.emit('swap', { post, from: this.me }); return true; }
+  swap(post) { if (!post || !post.alive || post === this.me || this.over || this.points < 1) return this.no(); this.points -= 1; this.emit('swap', { post, from: this.me }); return true; }
   lostPost(p, src) { this.emit('lost', { post: p, src, me: p === this.me }); if (!this.living().length) { this.finish(false); } }
   finish(win) { if (this.over) return; this.over = { win, t: 0 }; this.emit('over', { win }); }
 

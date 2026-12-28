@@ -26,6 +26,8 @@ h1, h2, h3, p, ul, dl, dd, figure { margin: 0; padding: 0; font-weight: inherit;
 #hud::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--st) + 128px); background: linear-gradient(rgba(24, 19, 26, .52), rgba(24, 19, 26, .30) 58%, rgba(24, 19, 26, 0)); transition: opacity .3s; } #hud.cine::before { opacity: 0; }
 /* a page over the fight: what lies behind it must not be read along with it */
 #stage:has(#modal.dim:not(:empty)) :is(#hud, #ov, #lab) { opacity: .22; }
+/* a page opened during a fight (settings, controls): the way back must not lie on top of a gun's picture */
+#stage:has(#menu:not(:empty)) :is(#hud, #ov, #lab) { visibility: hidden; }
 #hud.cine > :not(#feed), #hud.cine #hint { opacity: 0; pointer-events: none; } #hud.cine button { pointer-events: none; }
 #lz, #rz { display: none; top: 0; bottom: 0; pointer-events: auto; touch-action: none; } #lz { left: 0; width: 40%; } #rz { right: 0; width: 60%; } .touch #lz, .touch #rz { display: block; }
 #stick { position: absolute; isolation: isolate; left: calc(var(--sl) + 88px * var(--s)); bottom: calc(var(--sb) + 26px * var(--s)); width: calc(124px * var(--s)); height: calc(124px * var(--s)); margin-left: calc(-62px * var(--s)); border-radius: 50%; border: 1.5px solid rgba(236, 229, 218, .42); background: radial-gradient(rgba(30, 25, 32, .10) 40%, rgba(30, 25, 32, .42)); }
