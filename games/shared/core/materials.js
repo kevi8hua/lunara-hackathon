@@ -53,11 +53,14 @@ export function patch(mat, key, { uniforms = {}, vert = [], frag = [] } = {}) {
   return mat;
 }
 
+/* With multisampling the card works a pixel out at its middle, even where that middle lies just outside the triangle: a varying that runs from 0 to 1 then arrives as -.01 or 1.02. A power of a negative number is not a number, and one such pixel ends up as a black dot in a white glow. So whatever goes into pow, log, sqrt, asin or acos is held inside its range first; powers of 0..1 values take this function. */
+const POW01 = 'float pow01(float x, float y){ return pow(clamp(x, 0., 1.), y); }';
+
 /** Unlit HDR effect material. Premultiplied output: alpha 0 adds light, alpha 1 covers. */
 export function fxMat({ vert, frag, uniforms = {}, side = THREE.DoubleSide, depthTest = true, depthWrite = false, defines }) {
   return new THREE.ShaderMaterial({
     uniforms: { ...G, ...uniforms }, ...(defines ? { defines } : {}),
-    vertexShader: vert, fragmentShader: `${FOG_GLSL}\nuniform float uTime; uniform sampler2D uNoise;\n${frag}`,
+    vertexShader: vert, fragmentShader: `${FOG_GLSL}\nuniform float uTime; uniform sampler2D uNoise;\n${POW01}\n${frag}`,
     transparent: true, depthWrite, depthTest, side,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,

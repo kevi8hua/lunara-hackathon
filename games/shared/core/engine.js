@@ -9,6 +9,9 @@ export const TIERS = {
   high: { name: '高清', msaa: 4, maxPx: 1.75, shadow: 2048, lights: 8, particles: 16000, burst: 1, terrain: 192, bloom: 6 },
 };
 
+/* One pixel that is not a number, or endless, must not reach the player: the bloom would blow it up to a white halo and the last pass would make it a black dot. The bits are looked at because comparisons and isnan() may be optimised away. */
+const BROKEN = 'bool broken(vec3 c){ return (floatBitsToUint(c.r + c.g + c.b) & 0x7fffffffu) >= 0x7f800000u; }';
+
 export function guessTier() {
   const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
   if (isTouch()) return cores >= 8 && mem >= 6 ? 'mid' : 'low';
@@ -37,8 +40,8 @@ export class Engine {
   }
 
   _mats() {
-    this.down = passMat(/* glsl */`uniform sampler2D t; uniform vec2 px; uniform float first;
-      vec3 S(vec2 o){ return min(texture2D(t, vUv + o * px).rgb, vec3(14.)); }
+    this.down = passMat(/* glsl */`uniform sampler2D t; uniform vec2 px; uniform float first; ${BROKEN}
+      vec3 S(vec2 o){ vec3 c = texture2D(t, vUv + o * px).rgb; return broken(c) ? vec3(0.) : min(c, vec3(14.)); }
       float K(vec3 c){ return 1. / (1. + max(c.r, max(c.g, c.b)) * .35 * first); }
       void main(){
         vec3 a=S(vec2(-2,2)),b=S(vec2(0,2)),c=S(vec2(2,2)),d=S(vec2(-2,0)),e=S(vec2(0)),f=S(vec2(2,0)),g=S(vec2(-2,-2)),h=S(vec2(0,-2)),i=S(vec2(2,-2)),j=S(vec2(-1,1)),k=S(vec2(1,1)),l=S(vec2(-1,-1)),m=S(vec2(1,-1));
@@ -55,6 +58,11 @@ export class Engine {
     this.final = passMat(/* glsl */`
       uniform sampler2D t, b, uNoise; uniform vec2 res; uniform float time, flash, ca, radial, sat, invert, exposure, vig, bloom, contrast, dark, danger, aa;
       uniform vec3 flashCol, tint, lift; uniform vec2 radialC; uniform vec4 shock[4]; uniform vec4 hole; uniform vec4 cut; uniform float cutW;
+      ${BROKEN}
+      vec3 mend(vec2 p){ // what the whole pixels around a broken one show
+        ivec2 z = textureSize(t, 0) - 1, i = ivec2(p * vec2(z + 1)); vec4 s = vec4(0.);
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 n = texelFetch(t, clamp(i + ivec2(x, y), ivec2(0), z), 0).rgb; if (!broken(n)) s += vec4(n, 1.); }
+        return s.rgb / max(s.a, 1.); }
       float curve(float x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
       vec3 tone(vec3 x){ // compress by the brightest channel so coloured light stays coloured; only the hottest cores bleach
         x = max(x, 0.); float m = max(x.r, max(x.g, x.b)), t = curve(m); vec3 hue = x / max(m, 1e-4) * t, per = vec3(curve(x.r), curve(x.g), curve(x.b));
@@ -66,12 +74,13 @@ export class Engine {
         float hk = 0.;
         if (hole.w > 0.) { vec2 d = (uv - hole.xy) * vec2(asp, 1.); float r = length(d) + 1e-4; float R = hole.z; float w = hole.w * smoothstep(R * .62, R * 1.02, r) * exp(-max(0., r - R) / (R * .9)); vec2 bd = min(uv, 1. - uv); w *= smoothstep(0., .10, min(bd.x, bd.y)); float a = w * .55, c = cos(a), s = sin(a); d = mat2(c, -s, s, c) * d * (1. - w * .30); uv = hole.xy + d / vec2(asp, 1.); }
         vec3 c; vec2 dir = uv - radialC;
-        if (radial > .001) { c = vec3(0.); for (int i = 0; i < 8; i++) c += texture2D(t, uv - dir * radial * float(i) / 8.).rgb; c /= 8.; }
+        if (radial > .001) { vec4 s = vec4(0.); for (int i = 0; i < 8; i++) { vec3 n = texture2D(t, uv - dir * radial * float(i) / 8.).rgb; if (!broken(n)) s += vec4(n, 1.); } c = s.a > 0. ? s.rgb / s.a : mend(uv); }
         else if (ca > .0005) { vec2 o = (uv - .5) * ca; c = vec3(texture2D(t, uv + o).r, texture2D(t, uv).g, texture2D(t, uv - o).b); }
         else if (aa > .5) { vec2 p = 1. / res; vec3 m = texture2D(t, uv).rgb, n = texture2D(t, uv + vec2(0, p.y)).rgb, s = texture2D(t, uv - vec2(0, p.y)).rgb, e = texture2D(t, uv + vec2(p.x, 0)).rgb, w = texture2D(t, uv - vec2(p.x, 0)).rgb;
           vec3 W = vec3(.3, .59, .11); float lm = dot(m, W), ln = dot(n, W), ls = dot(s, W), le = dot(e, W), lw = dot(w, W); float mx = max(lm, max(max(ln, ls), max(le, lw))), mn = min(lm, min(min(ln, ls), min(le, lw)));
           float k = clamp((mx - mn) / (mx + .05) * 1.4 - .15, 0., .7); c = mix(m, (n + s + e + w) * .25, k); }
         else c = texture2D(t, uv).rgb;
+        if (broken(c)) c = mend(uv);
         c += texture2D(b, uv).rgb * bloom; c *= exposure * tint;
         c += seam * vec3(4., 4.6, 5.2);
         float L = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(L), c, sat), 0.);

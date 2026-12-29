@@ -11,9 +11,9 @@ void main(){
   vec3 d = normalize(vD); float y = d.y;
   vec3 c = mix(hor, mid, smoothstep(0., .22, y)); c = mix(c, top, smoothstep(.16, .85, y));
   float sd = max(dot(d, uSunDir), 0.);
-  if (stars > 0.) { vec3 g = d * 170.; vec3 i = floor(g); float s = h3(i); if (s > .985) { vec3 f = fract(g) - .5; float m = exp(-dot(f, f) * 26.); c += m * stars * (.4 + 3. * pow((s - .985) / .015, 6.)) * mix(vec3(1., .82, .65), vec3(.7, .85, 1.), h3(i + 3.)) * (.75 + .25 * sin(uTime * 3. + s * 900.)) * smoothstep(-.02, .2, y); } }
+  if (stars > 0.) { vec3 g = d * 170.; vec3 i = floor(g); float s = h3(i); if (s > .985) { vec3 f = fract(g) - .5; float m = exp(-dot(f, f) * 26.); c += m * stars * (.4 + 3. * pow(max(0., s - .985) / .015, 6.)) * mix(vec3(1., .82, .65), vec3(.7, .85, 1.), h3(i + 3.)) * (.75 + .25 * sin(uTime * 3. + s * 900.)) * smoothstep(-.02, .2, y); } }
   if (planet.w > 0.) { vec3 pd = normalize(planet.xyz); float a = acos(clamp(dot(d, pd), -1., 1.)) / planet.w; vec3 u = normalize(cross(vec3(0, 1, 0), pd)), v = cross(pd, u); vec2 q = vec2(dot(d, u), dot(d, v)) / planet.w;
-    if (a < 1.) { vec3 n = normalize(vec3(q, sqrt(max(0., 1. - dot(q, q))))); float l = max(0., dot(n, normalize(vec3(-.7, .45, .35)))); float b = texture2D(uNoise, vec2(q.x * .18 + .3, q.y * .9 + texture2D(uNoise, q * .4).r * .12)).r; c = mix(c, planetCol * (.35 + 1.1 * b) * (l * 1.35 + .02) + planetCol * pow(1. - n.z, 3.) * .5 * l, smoothstep(1., .985, a)); } else c += planetCol * .14 * exp(-(a - 1.) * 9.);
+    if (a < 1.) { vec3 n = normalize(vec3(q, sqrt(max(0., 1. - dot(q, q))))); float l = max(0., dot(n, normalize(vec3(-.7, .45, .35)))); float b = texture2D(uNoise, vec2(q.x * .18 + .3, q.y * .9 + texture2D(uNoise, q * .4).r * .12)).r; c = mix(c, planetCol * (.35 + 1.1 * b) * (l * 1.35 + .02) + planetCol * pow(max(0., 1. - n.z), 3.) * .5 * l, smoothstep(1., .985, a)); } else c += planetCol * .14 * exp(-(a - 1.) * 9.);
     float ry = q.y * 3.3 + q.x * .9; float rr = length(vec2(q.x, ry)); float ring = smoothstep(1.35, 1.42, rr) * smoothstep(2.25, 2.1, rr) * (.35 + .65 * texture2D(uNoise, vec2(rr * .9, .5)).r); if (a > 1. || ry < 0.) c += planetCol * ring * .55; }
   c += sunCol * (pow(sd, sunP.x) * sunP.y + smoothstep(sunP.z, sunP.z + .0006, sd) * sunP.w);
   if (y > -.02 && cl.x > 0.) { vec2 p = d.xz / (max(y, 0.) + .13); vec2 w = vec2(uTime * .0016 * cl.z, uTime * .0007 * cl.z);
@@ -24,7 +24,7 @@ void main(){
     c = mix(c, cc + vec3(.55, .7, 1.) * bolt * 3., e * smoothstep(0., .14, y) * cl.w); }
   if (aurora > 0. && y > 0.) { vec2 p = d.xz / (y + .25); float s = 0.; for (int i = 0; i < 4; i++) { float fi = float(i); float x = p.x * 1.3 + fi * .8 + (texture2D(uNoise, vec2(p.y * .05 + fi * .3, uTime * .004)).r - .5) * 7.; s += exp(-abs(sin(x * .55)) * 11.) * (.35 + .65 * texture2D(uNoise, vec2(p.x * .5 + fi, uTime * .01)).r) * (1. - fi * .18); } c += mix(auroraA, auroraB, smoothstep(.15, .7, y)) * s * aurora * smoothstep(.02, .22, y) * smoothstep(1., .45, y); }
   if (grid > 0.) { vec2 p = d.xz / (abs(y) + .2) * 6.; vec2 s = vec2(1., 1.7320508); vec4 hc = floor(vec4(p, p - vec2(.5, 1.)) / s.xyxy) + .5; vec4 h = vec4(p - hc.xy * s, p - (hc.zw + .5) * s); vec2 q = dot(h.xy, h.xy) < dot(h.zw, h.zw) ? h.xy : h.zw; q = abs(q); float e = .5 - max(dot(q, s * .5), q.x);
-    vec2 id = dot(h.xy, h.xy) < dot(h.zw, h.zw) ? hc.xy : hc.zw; float fl = pow(.5 + .5 * sin(uTime * 1.4 + h3(vec3(id, 1.)) * 40.), 8.); c += sunCol * grid * (smoothstep(.05, .0, e) * .5 + fl * .22) * smoothstep(0., .25, abs(y)); }
+    vec2 id = dot(h.xy, h.xy) < dot(h.zw, h.zw) ? hc.xy : hc.zw; float fl = pow(max(0., .5 + .5 * sin(uTime * 1.4 + h3(vec3(id, 1.)) * 40.)), 8.); c += sunCol * grid * (smoothstep(.05, .0, e) * .5 + fl * .22) * smoothstep(0., .25, abs(y)); }
   c = mix(c, mix(uFogCol, uFogSun, pow(sd, 5.)), smoothstep(.10, -.03, y));
   gl_FragColor = vec4(c, 1.);
 }`;

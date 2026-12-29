@@ -129,7 +129,7 @@ export function armorMat(renderer, { skinned = true, instanced = false, extra = 
     ['#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vS.x + (pn.g - .5) * .34 + dk * .4 - scr * .12, .08, 1.);'],
     ['#include <metalnessmap_fragment>', 'float metalnessFactor = clamp(mix(vS.y, .9, scr) - dk * .3, 0., 1.);'],
     ['#include <normal_fragment_maps>', `vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vPU), s1 = dFdy(vPU); vec3 T = q0 * s1.y - q1 * s0.y, Bt = -q0 * s1.x + q1 * s0.x; float il = inversesqrt(max(max(dot(T, T), dot(Bt, Bt)), 1e-12)); vec2 nd = (pn.ba - .5) * 2.6 * solid; normal = normalize(normal + (T * nd.x + Bt * nd.y) * il);`],
-    ['#include <emissivemap_fragment>', `totalEmissiveRadiance = diffuseColor.rgb * step(.5, emis) * emis * glowK; vec3 Vd = normalize(vViewPosition); float rim = pow(1. - abs(dot(normal, Vd)), 2.6);
+    ['#include <emissivemap_fragment>', `totalEmissiveRadiance = diffuseColor.rgb * step(.5, emis) * emis * glowK; vec3 Vd = normalize(vViewPosition); float rim = pow(max(0., 1. - abs(dot(normal, Vd))), 2.6);
       totalEmissiveRadiance += diffuseColor.rgb * fill * (.7 + .5 * vWN.y) * solid + (uFogSun * .55 + .06) * rim * fill * 1.6 + tint * tintK * (rim * 1.6 + .10) + vec3(1., .95, .88) * hit * (.14 + rim * 1.1) + vec3(1.7, .36, .05) * heat * smoothstep(heatZ.x, heatZ.y, vLZ) * (.05 + rim * .55 + smoothstep(.42, .80, gn.g) * 1.15);`],
     ['#include <opaque_fragment>', `if (ghost > 0.) { float sc = fract(vFogW.y * 5. - uTime * 1.2); float gr = texture2D(uNoise, gl_FragCoord.xy / 512.).a; if (gr < ghost * (.86 - rim * .9)) discard; outgoingLight = mix(outgoingLight, tint * (rim * 1.8 + .12 + .25 * step(.86, sc)), ghost); }
       #include <opaque_fragment>`]],
